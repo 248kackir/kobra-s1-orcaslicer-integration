@@ -1,10 +1,42 @@
-# Instalacja krok po kroku
+# Instalacja
 
 [English](INSTALL.md) | **Polski**
 
 Instrukcja odtwarza całą konfigurację: OrcaSlicer 2.5.5 na Windows, Anycubic Kobra S1 z Rinkhals `20261214_01_test`, ACE Pro, dysza 0.4.
 
 Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej ekranie, w ustawieniach sieci).
+
+## Szybka instalacja (zalecana)
+
+**Zanim zaczniesz:** na drukarce działa [Rinkhals](https://github.com/rinkhals-community/Rinkhals) z włączonym **LAN Mode**, a w Orce jest dodana drukarka **Anycubic Kobra S1** (dysza 0.4). Profile są na niej oparte.
+
+1. Zamknij Orkę.
+2. Na stronie repozytorium: **Code → Download ZIP**. Rozpakuj cały plik.
+3. W rozpakowanym folderze kliknij dwa razy **`Install.cmd`** i wpisz `ADRES_IP`.
+4. Uruchom Orkę, pozwól wtyczce połączyć się z drukarką i wybierz **Anycubic Kobra S1 0.4 FlowTech**.
+5. Przejdź [listę kontrolną](#6-sprawdzenie).
+
+**Windows może pokazać ostrzeżenie**, bo plik pochodzi z internetu i nie jest podpisany. Wybierz **Więcej informacji → Uruchom mimo to**. Skrypt możesz najpierw przeczytać: `install.ps1` to zwykły tekst.
+
+Co robi instalator:
+
+- zapisuje kopię ustawień i profili w `%APPDATA%\OrcaSlicer-KobraS1-backup`,
+- wgrywa i włącza wtyczkę; o zgody dla niej Orka nadal pyta sama,
+- dodaje profile i wpisuje adres drukarki; **istniejących profili o tej samej nazwie nie zmienia**,
+- wgrywa plik okna suszenia; tylko do tego Windows prosi o zgodę administratora,
+- na końcu proponuje opcjonalną poprawkę drukarki. Sprawdza wersję Rinkhals i nic nie zmienia, jeśli się nie zgadza.
+
+Możesz go uruchomić ponownie w każdej chwili, np. żeby zaktualizować wtyczkę. Aby później wgrać samą poprawkę drukarki, otwórz PowerShell w rozpakowanym folderze:
+
+```powershell
+.\Install.cmd -PrinterFix
+```
+
+---
+
+# Instalacja ręczna
+
+Tej części nie potrzebujesz, jeśli użyto instalatora.
 
 **Kolejność ma znaczenie:** najpierw wtyczka, potem profile, bo profil drukarki wskazuje agenta z wtyczki.
 
@@ -118,6 +150,8 @@ Opis pól jest w [README](README.pl.md#własne-tagi-rfid). Gotowe kody dla doł�
 
 | Objaw | Co zrobić |
 |---|---|
+| Instalator pisze, że brakuje pliku | rozpakuj cały plik ZIP i uruchom `Install.cmd` z rozpakowanego folderu |
+| Instalator nie zmienił profilu | profil o tej nazwie już był; usuń go w Orce i uruchom instalator ponownie |
 | Brak agenta na liście | sprawdź, czy wtyczka jest włączona, i uruchom Orkę ponownie |
 | Pusta zakładka Urządzenie | sprawdź `ADRES_IP`, LAN Mode i stronę z kroku 0 |
 | Synchronizacja prosi o wybór profilu | wybierz go raz w projekcie, wtyczka zapamięta |

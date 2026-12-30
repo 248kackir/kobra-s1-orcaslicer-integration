@@ -35,10 +35,15 @@ This repository also contains the presets, the printer-side fix and the instruct
 
 ## Installation
 
-Step-by-step guide, including the printer fix and troubleshooting: **[INSTALL.md](INSTALL.md)**.
+1. Add the **Anycubic Kobra S1** printer in OrcaSlicer, then close OrcaSlicer.
+2. **Code → Download ZIP**, extract the whole file.
+3. Double-click **`Install.cmd`** and enter the printer's IP address.
+
+Details, manual installation and troubleshooting: **[INSTALL.md](INSTALL.md)**.
 
 | File or folder | Purpose |
 |---|---|
+| `Install.cmd`, `install.ps1` | the installer for Windows |
 | `kobra_s1_edition.py` | the OrcaSlicer plugin |
 | `profiles/` | printer, filament, process and drying presets |
 | `orca-drying/` | file without which the drying window sends no command |

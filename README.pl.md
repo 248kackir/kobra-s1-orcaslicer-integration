@@ -31,10 +31,15 @@
 
 ## Instalacja
 
-Pełna instrukcja krok po kroku, razem z poprawką drukarki i rozwiązywaniem problemów: **[INSTALL.pl.md](INSTALL.pl.md)**.
+1. Dodaj w Orce drukarkę **Anycubic Kobra S1**, potem zamknij Orkę.
+2. **Code → Download ZIP** i rozpakuj cały plik.
+3. Kliknij dwa razy **`Install.cmd`** i wpisz adres IP drukarki.
+
+Szczegóły, instalacja ręczna i rozwiązywanie problemów: **[INSTALL.pl.md](INSTALL.pl.md)**.
 
 | Plik lub folder | Do czego służy |
 |---|---|
+| `Install.cmd`, `install.ps1` | instalator dla Windows |
 | `kobra_s1_edition.py` | wtyczka OrcaSlicera |
 | `profiles/` | profile drukarki, filamentów, druku i suszenia |
 | `orca-drying/` | plik, bez którego okno suszenia nie wysyła polecenia |

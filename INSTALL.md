@@ -1,10 +1,42 @@
-# Step-by-step installation
+# Installation
 
 **English** | [Polski](INSTALL.pl.md)
 
 This guide rebuilds the whole setup: OrcaSlicer 2.5.5 on Windows, Anycubic Kobra S1 with Rinkhals `20261214_01_test`, ACE Pro, 0.4 nozzle.
 
 Replace `PRINTER_IP` with your printer's address everywhere (shown on its screen, in the network settings).
+
+## Quick installation (recommended)
+
+**Before you start:** the printer runs [Rinkhals](https://github.com/rinkhals-community/Rinkhals) with **LAN Mode** enabled, and the **Anycubic Kobra S1** printer (0.4 nozzle) is added in OrcaSlicer. The presets are based on it.
+
+1. Close OrcaSlicer.
+2. On the repository page: **Code → Download ZIP**. Extract the whole file.
+3. Double-click **`Install.cmd`** in the extracted folder and enter `PRINTER_IP`.
+4. Start OrcaSlicer, allow the plugin to connect to the printer and select **Anycubic Kobra S1 0.4 FlowTech**.
+5. Go through the [checklist](#6-checklist).
+
+**Windows may show a warning**, because the file comes from the internet and is not signed. Choose **More info → Run anyway**. You can read the script first: `install.ps1` is plain text.
+
+What the installer does:
+
+- backs up your settings and presets to `%APPDATA%\OrcaSlicer-KobraS1-backup`,
+- installs and enables the plugin; OrcaSlicer still asks you for its permissions,
+- adds the presets and enters the printer's address; **existing presets with the same name are left unchanged**,
+- copies the drying window file; Windows asks for administrator permission for this one step,
+- at the end offers the optional printer fix. It checks the Rinkhals version and changes nothing if it does not match.
+
+You can run it again at any time, for example to update the plugin. To install only the printer fix later, open PowerShell in the extracted folder:
+
+```powershell
+.\Install.cmd -PrinterFix
+```
+
+---
+
+# Manual installation
+
+You do not need this part if you used the installer.
 
 **The order matters:** plugin first, presets second, because the printer preset refers to the agent provided by the plugin.
 
@@ -118,6 +150,8 @@ The fields are described in the [README](README.md#custom-rfid-tags). Ready-made
 
 | Symptom | What to do |
 |---|---|
+| The installer says a file is missing | extract the whole ZIP file and run `Install.cmd` from the extracted folder |
+| The installer did not change a preset | a preset with this name already existed; delete it in OrcaSlicer and run the installer again |
 | The agent is not on the list | check that the plugin is enabled and restart OrcaSlicer |
 | Empty Device tab | check `PRINTER_IP`, LAN Mode and the page from step 0 |
 | Sync asks you to choose a preset | choose it once in the project, the plugin remembers it |
