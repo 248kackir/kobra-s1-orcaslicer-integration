@@ -1,0 +1,20 @@
+{
+    "from": "User",
+    "inherits": "Anycubic Kobra S1 0.4 nozzle",
+    "machine_start_gcode": "G9111 bedTemp=[first_layer_bed_temperature] extruderTemp=[first_layer_temperature[initial_tool]]\n; print_bed_min = {print_bed_min[0]},{print_bed_min[1]}\n; print_bed_max = {print_bed_max[0]},{print_bed_max[1]}\n; first_layer_print_min = {first_layer_print_min[0]},{first_layer_print_min[1]}\n; first_layer_print_max = {first_layer_print_max[0]},{first_layer_print_max[1]}\nM117",
+    "name": "Anycubic Kobra S1 0.4 FlowTech",
+    "nozzle_type": [
+        "hardened_steel"
+    ],
+    "printer_agent": "kobra_s1_rinkhals_local",
+    "printer_extruder_id": [
+        "1"
+    ],
+    "printer_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "printer_settings_id": "Anycubic Kobra S1 0.4 FlowTech",
+    "support_multi_bed_types": "1",
+    "thumbnails": "230x110/PNG, 32x32/PNG, 300x300/PNG",
+    "version": "2.4.0.11"
+}

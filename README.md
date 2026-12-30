@@ -31,14 +31,18 @@ Wtyczka do **OrcaSlicer 2.5.5**, która podłącza **Anycubic Kobra S1 z Rinkhal
 
 ## Instalacja
 
-1. W oknie wtyczek OrcaSlicera zainstaluj plik `kobra_s1_edition.py` i włącz wtyczkę.
-2. W ustawieniach drukarki wpisz jej adres IP.
-3. Ustawienia drukarki → Podstawowe informacje → Zaawansowane → **Agent drukarki** → „Anycubic Kobra S1 (Rinkhals)”. Zapisz profil.
-4. Uruchom Orkę ponownie i zgódź się na połączenie z drukarką.
+Pełna instrukcja krok po kroku, razem z poprawką drukarki i rozwiązywaniem problemów: **[INSTALACJA.md](INSTALACJA.md)**.
+
+| Plik lub folder | Do czego służy |
+|---|---|
+| `kobra_s1_edition.py` | wtyczka OrcaSlicera |
+| `profile/` | profile drukarki, filamentów, druku i suszenia |
+| `orca-suszenie/` | plik, bez którego okno suszenia nie wysyła polecenia |
+| `rinkhals/` | opcjonalna poprawka `kobra.py`: gotowy plik i lista zmian |
 
 ## Które profile widzi wtyczka
 
-- profile z nazwą zakończoną na `@Kobra S1 0.4 HS` (własne profile autora dla dyszy 0.4; w Orce ich nie ma, trzeba je zapisać pod taką nazwą),
+- profile z nazwą zakończoną na `@Kobra S1 0.4 HS` (29 takich profili jest w `profile/filamenty`),
 - zapisane przez Ciebie profile innych firm, czyli z „Dostawcą” innym niż Anycubic i Generic, pasujące do wybranej drukarki.
 
 Wtyczka nie zmienia profili fabrycznych i nigdy nie wybiera sama profilu Generic, chyba że wskazuje go kod na Twoim tagu.
@@ -58,7 +62,7 @@ Po włożeniu szpuli kliknij synchronizację. Jeśli kod pasuje do kilku profili
 
 ## Poprawka Rinkhals (opcjonalna)
 
-`rinkhals/kobra.py.diff` zmienia plik `kobra.py` z Rinkhals `20261214_01_test`:
+Poprawiony `kobra.py` z Rinkhals `20261214_01_test` (zmiany: `rinkhals/kobra.py.diff`):
 
 - po zatrzymaniu druku następny wydruk nie jest odrzucany z kodem 10101,
 - działa przełącznik poziomowania z okna druku,
@@ -71,6 +75,10 @@ Bez poprawki wtyczka działa, ale bez tych trzech rzeczy. Zrób kopię oryginaln
 - Lista filamentów i wilgotność w oknie suszenia pochodzą z Orki i nie da się ich zmienić z wtyczki.
 - Wartość K na slotach jest tylko informacją; druk bierze ją z profilu filamentu.
 - Film poklatkowy zostaje w pamięci drukarki; na pendrive eksportuje się go z jej ekranu.
+
+## Licencje
+
+Plik `rinkhals/kobra.py` pochodzi z Rinkhals i jest na licencji MIT (`rinkhals/LICENSE`). Profile powstały na podstawie profili OrcaSlicera i Anycubic Slicer Next. Dla reszty projektu licencji jeszcze nie wybrano.
 
 ## Podziękowania
 

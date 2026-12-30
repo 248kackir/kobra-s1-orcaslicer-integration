@@ -1,5 +1,5 @@
---- rinkhals/kobra_oryginal.py	2026-12-30 11:11:49.582683000 +0100
-+++ rinkhals/kobra.py	2026-12-30 12:49:16.883172700 +0100
+--- a/kobra.py
++++ b/kobra.py
 @@ -233,6 +233,7 @@
      mqtt_print_report = False
      mqtt_print_error = None

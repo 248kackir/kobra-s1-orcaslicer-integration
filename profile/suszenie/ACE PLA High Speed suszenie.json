@@ -1,0 +1,40 @@
+{
+  "type": "filament",
+  "from": "User",
+  "name": "ACE PLA High Speed suszenie",
+  "version": "1.3.2504.18",
+  "inherits": "Anycubic PLA High Speed @Anycubic Kobra S1 0.4 nozzle",
+  "filament_id": "OFjVOWfJ",
+  "is_custom_defined": "0",
+  "filament_settings_id": [
+    "ACE PLA High Speed suszenie"
+  ],
+  "filament_notes": [
+    "Tylko limit dla okna suszenia ACE. Nie drukowac tym profilem."
+  ],
+  "compatible_printers": [
+    "Tylko suszenie ACE"
+  ],
+  "compatible_printers_condition": "",
+  "filament_dev_ams_drying_ams_limitations": [
+    "0"
+  ],
+  "filament_dev_ams_drying_temperature": [
+    "45",
+    "45",
+    "45",
+    "45"
+  ],
+  "filament_dev_ams_drying_time": [
+    "6",
+    "6",
+    "6",
+    "6"
+  ],
+  "filament_dev_ams_drying_heat_distortion_temperature": [
+    "50"
+  ],
+  "filament_dev_drying_softening_temperature": [
+    "50"
+  ]
+}
