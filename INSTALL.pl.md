@@ -1,5 +1,7 @@
 # Instalacja krok po kroku
 
+[English](INSTALL.md) | **Polski**
+
 Instrukcja odtwarza całą konfigurację: OrcaSlicer 2.5.5 na Windows, Anycubic Kobra S1 z Rinkhals `20261214_01_test`, ACE Pro, dysza 0.4.
 
 Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej ekranie, w ustawieniach sieci).
@@ -24,7 +26,7 @@ Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej 
 Bez niego przycisk suszenia w Orce nie wysyła polecenia. Otwórz PowerShell **jako administrator** w rozpakowanym folderze:
 
 ```powershell
-Copy-Item "orca-suszenie\Anycubic Kobra S1.json" "C:\Program Files\OrcaSlicer\resources\printers\"
+Copy-Item "orca-drying\Anycubic Kobra S1.json" "C:\Program Files\OrcaSlicer\resources\printers\"
 ```
 
 Aktualizacja Orki może usunąć ten plik. Gdy suszenie przestanie działać, skopiuj go jeszcze raz.
@@ -35,10 +37,10 @@ W Orce: **Plik → Importuj → Importuj konfiguracje** (Import Configs). Możes
 
 | Folder | Co zawiera |
 |---|---|
-| `profile/drukarka` | Kobra S1 z dyszą FlowTech 0.4, agent wtyczki, podgląd 300x300 |
-| `profile/filamenty` | 29 profili `@Kobra S1 0.4 HS` oraz Professional Lab PETG-CF i Rosa3D Starter |
-| `profile/druk` | 9 profili druku przeniesionych z Anycubic Slicer Next |
-| `profile/suszenie` | 8 profili `ACE … suszenie` |
+| `profiles/printer` | Kobra S1 z dyszą FlowTech 0.4, agent wtyczki, podgląd 300x300 |
+| `profiles/filaments` | 29 profili `@Kobra S1 0.4 HS` oraz Professional Lab PETG-CF i Rosa3D Starter |
+| `profiles/process` | 9 profili druku przeniesionych z Anycubic Slicer Next |
+| `profiles/drying` | 8 profili `ACE … suszenie` |
 
 - Gdy Orka zapyta o zastąpienie profilu o tej samej nazwie, zgódź się tylko wtedy, gdy nie masz w nim własnych zmian.
 - Profile `ACE … suszenie` tylko odblokowują okno suszenia i ustawiają limit 55°C dla ACE Pro. Nie drukuje się nimi, dlatego Orka nie pokazuje ich na liście filamentów.
@@ -105,7 +107,7 @@ Potem wyłącz i włącz drukarkę. Aktualizacja Rinkhals nadpisuje poprawkę.
 
 ## 7. Własne tagi RFID
 
-Opis pól jest w [README](README.md#własne-tagi-rfid). Gotowe kody dla dołączonych profili:
+Opis pól jest w [README](README.pl.md#własne-tagi-rfid). Gotowe kody dla dołączonych profili:
 
 | Profil | SKU | Type |
 |---|---|---|
@@ -120,7 +122,7 @@ Opis pól jest w [README](README.md#własne-tagi-rfid). Gotowe kody dla dołącz
 | Pusta zakładka Urządzenie | sprawdź `ADRES_IP`, LAN Mode i stronę z kroku 0 |
 | Synchronizacja prosi o wybór profilu | wybierz go raz w projekcie, wtyczka zapamięta |
 | Błąd 10101 po zatrzymaniu druku | wyłącz i włącz drukarkę; na stałe pomaga krok 5 |
-| „Rozpocznij” w suszeniu jest szare | zaimportuj `profile/suszenie` |
+| „Rozpocznij” w suszeniu jest szare | zaimportuj `profiles/drying` |
 | Suszenie klika się, ale ACE nie rusza | powtórz krok 2 |
 | Brak podglądu modelu podczas druku | potnij model ponownie na profilu z kroku 3 |
 

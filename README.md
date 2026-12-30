@@ -1,85 +1,89 @@
-# Kobra S1 Edition
+# Anycubic Kobra S1 & ACE Pro integration for OrcaSlicer
 
-Wtyczka do **OrcaSlicer 2.5.5**, która podłącza **Anycubic Kobra S1 z Rinkhals i ACE Pro** pod istniejące przyciski Orki. Działa w sieci lokalnej: bez chmury, Spoolmana i dodatkowych stron.
+**English** | [Polski](README.pl.md)
 
-*English: an OrcaSlicer 2.5.5 plugin that connects the Anycubic Kobra S1 (Rinkhals firmware, ACE Pro) to OrcaSlicer's own Device tab and filament-sync button. Local network only. The interface messages are in Polish.*
+**Kobra S1 Edition** is a plugin for **OrcaSlicer 2.5.5** that connects an **Anycubic Kobra S1 running Rinkhals, with ACE Pro**, to the buttons OrcaSlicer already has. It works over the local network: no cloud, no Spoolman, no extra pages.
 
-> Projekt nieoficjalny, niezwiązany z Anycubic, OrcaSlicer ani Rinkhals. Sprawdzany na jednej drukarce. Używasz na własną odpowiedzialność.
+This repository also contains the presets, the printer-side fix and the instructions needed to rebuild the whole setup.
 
-## Co robi
+> Unofficial project, not affiliated with Anycubic, OrcaSlicer or Rinkhals. Tested on a single printer. Use at your own risk.
+>
+> The plugin's own messages are currently in Polish only.
 
-- **Synchronizacja filamentów:** przycisk Orki pobiera szpule z ACE i ustawia pasujące profile w projekcie. Gdy nic nie pasuje, pyta raz i zapamiętuje wybór.
-- **Własne tagi RFID:** kod na naklejce wskazuje Twój profil (opis niżej).
-- **Zakładka Urządzenie:** kamera, światło, temperatury, wentylatory, ruch osi, ładowanie i wyładowanie filamentu, suszenie w ACE, automatyczne uzupełnianie, podgląd modelu, wartość K na slotach.
-- **Druk:** wysyłanie z przypisaniem slotów ACE, start, pauza, stop, przełącznik poziomowania i filmu poklatkowego.
-- **Powiadomienia:** koniec druku i suszenia, błąd suszenia, kończący się filament, przyczyna wstrzymania druku.
+## Features
 
-## Stan testów na drukarce
+- **Filament sync:** OrcaSlicer's sync button reads the spools from the ACE and selects matching presets in the project. If nothing matches, it asks once and remembers your choice.
+- **Custom RFID tags:** a code on the tag points to your own preset (see below).
+- **Device tab:** camera, light, temperatures, fans, axis movement, filament load and unload, ACE drying, auto refill, model preview, K value on the slots.
+- **Printing:** upload with ACE slot mapping, start, pause, stop, bed levelling and timelapse switches.
+- **Notifications:** print and drying finished, drying error, filament running low, reason for a paused print.
 
-| Sprawdzone | Jeszcze niesprawdzone |
+## Test status on the printer
+
+| Tested | Not tested yet |
 |---|---|
-| synchronizacja 4 slotów, własny tag RFID | pełny druk do końca, druk dwukolorowy |
-| kamera, światło, temperatury, wentylatory | film poklatkowy, powiadomienia |
-| ładowanie i wyładowanie, start i stop suszenia | tryby prędkości, automatyczne uzupełnianie |
-| wysłanie, start i stop druku, podgląd modelu, K na slotach | kalibracja, ruch osi, pełny cykl suszenia |
+| syncing 4 slots, custom RFID tag | a full print to the end, two-colour print |
+| camera, light, temperatures, fans | timelapse, notifications |
+| filament load and unload, starting and stopping drying | speed modes, auto refill |
+| upload, print start and stop, model preview, K on slots | calibration, axis movement, a full drying cycle |
 
-## Wymagania
+## Requirements
 
 - OrcaSlicer 2.5.5
-- Anycubic Kobra S1 z Rinkhals (sprawdzane na `20261214_01_test`) i włączonym LAN Mode
+- Anycubic Kobra S1 with Rinkhals (tested on `20261214_01_test`) and LAN Mode enabled
 - ACE Pro
 
-## Instalacja
+## Installation
 
-Pełna instrukcja krok po kroku, razem z poprawką drukarki i rozwiązywaniem problemów: **[INSTALACJA.md](INSTALACJA.md)**.
+Step-by-step guide, including the printer fix and troubleshooting: **[INSTALL.md](INSTALL.md)**.
 
-| Plik lub folder | Do czego służy |
+| File or folder | Purpose |
 |---|---|
-| `kobra_s1_edition.py` | wtyczka OrcaSlicera |
-| `profile/` | profile drukarki, filamentów, druku i suszenia |
-| `orca-suszenie/` | plik, bez którego okno suszenia nie wysyła polecenia |
-| `rinkhals/` | opcjonalna poprawka `kobra.py`: gotowy plik i lista zmian |
+| `kobra_s1_edition.py` | the OrcaSlicer plugin |
+| `profiles/` | printer, filament, process and drying presets |
+| `orca-drying/` | file without which the drying window sends no command |
+| `rinkhals/` | optional `kobra.py` fix: ready-made file and list of changes |
 
-## Które profile widzi wtyczka
+## Which presets the plugin sees
 
-- profile z nazwą zakończoną na `@Kobra S1 0.4 HS` (29 takich profili jest w `profile/filamenty`),
-- zapisane przez Ciebie profile innych firm, czyli z „Dostawcą” innym niż Anycubic i Generic, pasujące do wybranej drukarki.
+- presets whose name ends with `@Kobra S1 0.4 HS` (29 of them are in `profiles/filaments`),
+- presets you saved for other brands, meaning a vendor other than Anycubic or Generic, that are compatible with the selected printer.
 
-Wtyczka nie zmienia profili fabrycznych i nigdy nie wybiera sama profilu Generic, chyba że wskazuje go kod na Twoim tagu.
+The plugin does not modify factory presets and never picks a Generic preset on its own, unless the code on your tag points to one.
 
-## Własne tagi RFID
+## Custom RFID tags
 
-Potrzebna jest pusta naklejka NTAG213 lub NTAG215 i aplikacja zapisująca tagi ACE, np. [ACE-RFID](https://github.com/DnG-Crafts/ACE-RFID).
+You need a blank NTAG213 or NTAG215 sticker and an app that writes ACE tags, such as [ACE-RFID](https://github.com/DnG-Crafts/ACE-RFID).
 
-| Pole | Wartość |
+| Field | Value |
 |---|---|
-| SKU | `KS-` i nazwa profilu bez spacji, razem do 20 znaków, np. `KS-ROSA3DSTARTER` |
-| Brand | nazwa firmy (tylko informacja) |
-| Type | sam materiał: `PLA`, `PETG`… |
-| Kolor | kolor szpuli; dla czarnego `010101` zamiast `000000` |
+| SKU | `KS-` plus the preset name without spaces, up to 20 characters in total, e.g. `KS-ROSA3DSTARTER` |
+| Brand | brand name (information only) |
+| Type | the material alone: `PLA`, `PETG`… |
+| Colour | spool colour; for black use `010101` instead of `000000` |
 
-Po włożeniu szpuli kliknij synchronizację. Jeśli kod pasuje do kilku profili, do żadnego albo materiał się nie zgadza, wtyczka zapyta zamiast zgadywać.
+Insert the spool and click sync. If the code matches several presets, none, or the material differs, the plugin asks instead of guessing.
 
-## Poprawka Rinkhals (opcjonalna)
+## Rinkhals fix (optional)
 
-Poprawiony `kobra.py` z Rinkhals `20261214_01_test` (zmiany: `rinkhals/kobra.py.diff`):
+A corrected `kobra.py` from Rinkhals `20261214_01_test` (changes: `rinkhals/kobra.py.diff`):
 
-- po zatrzymaniu druku następny wydruk nie jest odrzucany z kodem 10101,
-- działa przełącznik poziomowania z okna druku,
-- stan światła jest odczytywany z drukarki, także gdy zmienisz go na jej ekranie.
+- after stopping a print, the next one is no longer rejected with code 10101,
+- the bed levelling switch in the print window works,
+- the light state is read from the printer, even when you change it on the printer's screen.
 
-Bez poprawki wtyczka działa, ale bez tych trzech rzeczy. Zrób kopię oryginalnego pliku. Aktualizacja Rinkhals nadpisze zmianę. Nie stosuj jej na innej wersji bez sprawdzenia.
+The plugin works without the fix, just without these three things. Back up the original file. A Rinkhals update overwrites the change. Do not apply it to another version without checking.
 
-## Znane ograniczenia
+## Known limitations
 
-- Lista filamentów i wilgotność w oknie suszenia pochodzą z Orki i nie da się ich zmienić z wtyczki.
-- Wartość K na slotach jest tylko informacją; druk bierze ją z profilu filamentu.
-- Film poklatkowy zostaje w pamięci drukarki; na pendrive eksportuje się go z jej ekranu.
+- The filament list and humidity in the drying window come from OrcaSlicer and cannot be changed by the plugin.
+- The K value on the slots is informational; printing uses the value from the filament preset.
+- Timelapse videos stay in the printer's memory; export them to a USB drive from its screen.
 
-## Licencje
+## Licences
 
-Plik `rinkhals/kobra.py` pochodzi z Rinkhals i jest na licencji MIT (`rinkhals/LICENSE`). Profile powstały na podstawie profili OrcaSlicera i Anycubic Slicer Next. Dla reszty projektu licencji jeszcze nie wybrano.
+`rinkhals/kobra.py` comes from Rinkhals and is under the MIT licence (`rinkhals/LICENSE`). The presets are based on OrcaSlicer and Anycubic Slicer Next presets. No licence has been chosen yet for the rest of the project.
 
-## Podziękowania
+## Credits
 
 [Rinkhals](https://github.com/rinkhals-community/Rinkhals), [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer), [ACE-RFID](https://github.com/DnG-Crafts/ACE-RFID).
