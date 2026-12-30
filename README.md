@@ -8,7 +8,7 @@ This repository also contains the presets, the printer-side fix and the instruct
 
 > Unofficial project, not affiliated with Anycubic, OrcaSlicer or Rinkhals. Tested on a single printer. Use at your own risk.
 >
-> The plugin's own messages are currently in Polish only.
+> The plugin's messages follow OrcaSlicer's language: Polish, or English for every other language.
 
 ## Features
 
@@ -16,15 +16,24 @@ This repository also contains the presets, the printer-side fix and the instruct
 - **Custom RFID tags:** a code on the tag points to your own preset (see below).
 - **Device tab:** camera, light, temperatures, fans, axis movement, filament load and unload, ACE drying, auto refill, model preview, K value on the slots.
 - **Printing:** upload with ACE slot mapping, start, pause, stop, bed levelling and timelapse switches.
-- **Notifications:** print and drying finished, drying error, filament running low, reason for a paused print.
+- **Notifications:** print and drying finished, drying error, filament running low, reason for a paused print. OrcaSlicer shows them on the Prepare and Preview tabs; they stay until you close them.
+
+## What's new in 0.8.8 (since 0.8.4)
+
+- Matte PLA and other variants get their own preset again after a sync in Mapping mode, even when the project's filaments are in a different order than the ACE slots.
+- A slot that is feeding or retracting filament no longer disappears from OrcaSlicer.
+- Notifications stay on screen until closed and show the real print time.
+- Messages in English and Polish.
+- An unchanged printer status is sent every 10 seconds instead of about every 2, so OrcaSlicer's log grows more slowly.
 
 ## Test status on the printer
 
 | Tested | Not tested yet |
 |---|---|
-| syncing 4 slots, custom RFID tag | a full print to the end, two-colour print |
-| camera, light, temperatures, fans | timelapse, notifications |
-| filament load and unload, starting and stopping drying | speed modes, auto refill |
+| syncing 4 slots, custom RFID tag | auto refill, speed modes |
+| a full print to the end, multicolour print | timelapse |
+| camera, light, temperatures, fans | end-of-print notification |
+| filament load and unload, starting and stopping drying | the Windows installer on a clean system |
 | upload, print start and stop, model preview, K on slots | calibration, axis movement, a full drying cycle |
 
 ## Requirements
@@ -83,6 +92,7 @@ The plugin works without the fix, just without these three things. Back up the o
 
 - The filament list and humidity in the drying window come from OrcaSlicer and cannot be changed by the plugin.
 - The K value on the slots is informational; printing uses the value from the filament preset.
+- Skipping single objects is not available in OrcaSlicer's Device tab; Mainsail on the printer has it.
 - Timelapse videos stay in the printer's memory; export them to a USB drive from its screen.
 
 ## Licences
