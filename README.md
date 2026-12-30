@@ -2,7 +2,7 @@
 
 **English** | [Polski](README.pl.md)
 
-**Kobra S1 Edition** is a plugin for **OrcaSlicer 2.5.5** that connects an **Anycubic Kobra S1 running Rinkhals, with ACE Pro**, to the buttons OrcaSlicer already has. It works over the local network: no cloud, no Spoolman, no extra pages.
+**Kobra S1 ACE Pro Integration** is a plugin for **OrcaSlicer 2.5.5** that connects an **Anycubic Kobra S1 running Rinkhals, with ACE Pro**, to the buttons OrcaSlicer already has. It works over the local network: no cloud, no Spoolman, no extra pages.
 
 This repository also contains the presets, the printer-side fix and the instructions needed to rebuild the whole setup.
 

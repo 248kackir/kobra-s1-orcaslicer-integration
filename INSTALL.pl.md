@@ -17,7 +17,7 @@ Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej 
 
 ## 1. Wtyczka
 
-1. OrcaSlicer → okno **Wtyczki** (Plugins) → instalacja z pliku → `kobra_s1_edition.py`.
+1. OrcaSlicer → okno **Wtyczki** (Plugins) → instalacja z pliku → `kobra_s1_edition.py`. Nie zmieniaj nazwy pliku: Orka wiąże z nią ustawienia wtyczki.
 2. Włącz wtyczkę.
 3. Zamknij Orkę i uruchom ją ponownie.
 

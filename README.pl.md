@@ -2,7 +2,7 @@
 
 [English](README.md) | **Polski**
 
-**Kobra S1 Edition** to wtyczka do **OrcaSlicer 2.5.5**, która podłącza **Anycubic Kobra S1 z Rinkhals i ACE Pro** pod istniejące przyciski Orki. Działa w sieci lokalnej: bez chmury, Spoolmana i dodatkowych stron.
+**Kobra S1 ACE Pro Integration** to wtyczka do **OrcaSlicer 2.5.5**, która podłącza **Anycubic Kobra S1 z Rinkhals i ACE Pro** pod istniejące przyciski Orki. Działa w sieci lokalnej: bez chmury, Spoolmana i dodatkowych stron.
 
 > Projekt nieoficjalny, niezwiązany z Anycubic, OrcaSlicer ani Rinkhals. Sprawdzany na jednej drukarce. Używasz na własną odpowiedzialność.
 

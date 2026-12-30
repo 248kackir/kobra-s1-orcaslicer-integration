@@ -2,13 +2,13 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # [tool.orcaslicer.plugin]
-# name = "Kobra S1 Edition"
-# version = "0.8.3"
+# name = "Kobra S1 ACE Pro Integration"
+# version = "0.8.4"
 # description = "Lokalna integracja Anycubic Kobra S1 (Rinkhals) i ACE Pro z istniejącymi przyciskami OrcaSlicera: synchronizacja filamentów i zakładka Urządzenie."
 # author = "248kackir"
 # ///
 
-"""Kobra S1 Edition for OrcaSlicer 2.5.5.
+"""Kobra S1 ACE Pro Integration for OrcaSlicer 2.5.5.
 
 A local Rinkhals/Moonraker printer agent. It adds no pages: it makes OrcaSlicer's own filament-sync button
 and Device tab work with the Kobra S1 and ACE Pro. No Spoolman, upload bridge or cloud service is used.
@@ -31,7 +31,7 @@ import zlib
 
 import orca
 
-KOBRA_EDITION_VERSION = "0.8.3"
+KOBRA_EDITION_VERSION = "0.8.4"
 KOBRA_AGENT_ID = "kobra_s1_rinkhals_local"
 KOBRA_AGENT_NAME = "Anycubic Kobra S1 (Rinkhals)"
 KOBRA_PORT = 7125
@@ -55,7 +55,7 @@ KOBRA_ERR_UNSUPPORTED = -7010
 
 def _kobra_log(message):
     try:
-        print("[Kobra S1 Edition] " + str(message))
+        print("[Kobra S1 ACE Pro Integration] " + str(message))
     except Exception:
         pass
 
@@ -1576,7 +1576,7 @@ def _kobra_get_queued_job(host, filename):
     with KOBRA_LOCK:
         manifest = KOBRA_RUNTIME.setdefault("queued_jobs", {}).get(filename)
     if not manifest or manifest.get("host") != host:
-        raise RuntimeError("Ten plik nie został wysłany i zmapowany przez Kobra S1 Edition w tej sesji OrcaSlicera. Wyślij go ponownie z OrcaSlicera.")
+        raise RuntimeError("Ten plik nie został wysłany i zmapowany przez Kobra S1 ACE Pro Integration w tej sesji OrcaSlicera. Wyślij go ponownie z OrcaSlicera.")
     if time.time() - float(manifest.get("created_at", 0)) > 2 * 60 * 60:
         raise RuntimeError("Mapowanie tego pliku wygasło. Wyślij go ponownie z OrcaSlicera, aby odświeżyć mapę ACE.")
     return manifest

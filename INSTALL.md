@@ -17,7 +17,7 @@ Replace `PRINTER_IP` with your printer's address everywhere (shown on its screen
 
 ## 1. Plugin
 
-1. OrcaSlicer → **Plugins** window → **Install plugin** from a file → `kobra_s1_edition.py`.
+1. OrcaSlicer → **Plugins** window → **Install plugin** from a file → `kobra_s1_edition.py`. Keep this file name: OrcaSlicer ties the plugin settings to it.
 2. Enable the plugin.
 3. Close OrcaSlicer and start it again.
 
