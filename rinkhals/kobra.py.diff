@@ -1,0 +1,171 @@
+--- rinkhals/kobra_oryginal.py	2026-12-30 11:11:49.582683000 +0100
++++ rinkhals/kobra.py	2026-12-30 12:49:16.883172700 +0100
+@@ -233,6 +233,7 @@
+     mqtt_print_report = False
+     mqtt_print_error = None
+     mqtt_print_error_code = None
++    mqtt_task_id = None
+ 
+     # Cache
+     _goklipper_next_check = 0
+@@ -347,7 +348,7 @@
+                 }
+             })
+ 
+-            await self.power.add_device('chamber_light', ShellPowerDevice(config.getsection('power chamber_light')))
++            await self.power.add_device('chamber_light', LedPowerDevice(config.getsection('power chamber_light'), led_gpio))
+ 
+ 
+     def live_bed_mesh_supported(self):
+@@ -400,10 +401,12 @@
+             return False
+         return self.get_remote_mode() == 'lan'
+ 
+-    def mqtt_print_file(self, file):
++    def mqtt_print_file(self, file, auto_leveling=None):
+         logging.info(f'Trying to print {file} using MQTT...')
+ 
+-        auto_leveling = self.get_app_property('40-moonraker', 'mqtt_print_auto_leveling').lower() == 'true'
++        # The slicer can choose bed leveling for a single print, otherwise the Rinkhals setting is used
++        if auto_leveling is None:
++            auto_leveling = self.get_app_property('40-moonraker', 'mqtt_print_auto_leveling').lower() == 'true'
+         vibration_compensation = self.get_app_property('40-moonraker', 'mqtt_print_vibration_compensation').lower() == 'true'
+         flow_calibration = self.get_app_property('40-moonraker', 'mqtt_print_flow_calibration').lower() == 'true'
+ 
+@@ -514,10 +517,26 @@
+                 logging.error(message)
+                 raise self.server.error(message)
+ 
++            # Remember the accepted task, it must be stopped using the same id
++            self.mqtt_task_id = print_data.get('taskid')
+             return
+ 
+     def mqtt_stop_print(self):
+-        logging.info('Trying to cancel current print using MQTT...')
++        # Stopping with taskid -1 stops the motion but leaves the task open, the next print is then rejected with code 10101
++        task_id = self.mqtt_task_id
++        self.mqtt_task_id = None
++
++        if task_id:
++            try:
++                if self._mqtt_send_stop(task_id, wait_report=3):
++                    return
++            except Exception as e:
++                logging.warning(f'[Kobra] Stop of task {task_id} failed: {e}')
++
++        self._mqtt_send_stop('-1')
++
++    def _mqtt_send_stop(self, task_id, wait_report=0):
++        logging.info(f'Trying to cancel current print using MQTT (taskid {task_id})...')
+ 
+         payload = json.dumps({
+             'type': 'print',
+@@ -525,14 +544,17 @@
+             'msgid': str(uuid.uuid4()),
+             'timestamp': int(time.time() * 1000),
+             'data': {
+-                'taskid': '-1'
++                'taskid': task_id
+             }
+         })
+ 
+         mqtt_publish_done = False
++        mqtt_stop_result = None
+ 
+         def mqtt_on_connect(client, userdata, flags, reason_code, properties):
+             nonlocal mqtt_publish_done
++            if wait_report:
++                client.subscribe(f'anycubic/anycubicCloud/v1/printer/public/{self.KOBRA_MODEL_ID}/{self.KOBRA_DEVICE_ID}/print/report')
+             client.publish(
+                 f'anycubic/anycubicCloud/v1/slicer/printer/{self.KOBRA_MODEL_ID}/{self.KOBRA_DEVICE_ID}/print',
+                 payload=payload,
+@@ -540,8 +562,23 @@
+             )
+             mqtt_publish_done = True
+ 
++        def mqtt_on_message(client, userdata, msg):
++            nonlocal mqtt_stop_result
++            try:
++                report = json.loads(msg.payload)
++                state = str(report.get('state'))
++                logging.info(f"Received MQTT stop report: action={report.get('action')} state={state} code={report.get('code')} msg={report.get('msg')}")
++            except Exception as e:
++                logging.warning(f'Invalid MQTT stop report: {e}')
++                return
++            if state.lower() in ('stoping', 'stopping', 'stoped', 'stopped', 'canceled', 'cancelled'):
++                mqtt_stop_result = True
++            elif state.lower() == 'failed' and mqtt_stop_result is None:
++                mqtt_stop_result = False
++
+         client = paho.Client(protocol = paho.MQTTv5)
+         client.on_connect = mqtt_on_connect
++        client.on_message = mqtt_on_message
+ 
+         client.username_pw_set(self.MQTT_USERNAME, self.MQTT_PASSWORD)
+         client.connect('127.0.0.1', 2883)
+@@ -552,11 +589,20 @@
+                 break
+             client.loop(timeout = 0.25)
+ 
++        timeout = time.time() + wait_report
++        while wait_report and mqtt_publish_done and mqtt_stop_result is None and time.time() < timeout:
++            client.loop(timeout = 0.25)
++
+         client.disconnect()
+ 
+         if not mqtt_publish_done:
+             raise self.server.error('Timeout while trying to cancel print over MQTT')
+ 
++        if wait_report and not mqtt_stop_result:
++            logging.warning(f'[Kobra] Stop of task {task_id} was not confirmed (result: {mqtt_stop_result})')
++
++        return bool(mqtt_stop_result)
++
+     def _set_exclude_object_file(self, file_path: Optional[str]):
+         if not file_path:
+             return
+@@ -1434,8 +1480,10 @@
+                 
+                 if filename and self.is_using_mqtt():
+                     logging.info(f'[Kobra] MQTT print file: {filename}')
+-                    self.mqtt_print_file(filename)
+-                    return None
++                    auto_leveling = {'0': False, '1': True}.get(args.get('AUTO_LEVELING'))
++                    self.mqtt_print_file(filename, auto_leveling)
++                    # Tell the caller that its choice was used
++                    return None if auto_leveling is None else f'auto_leveling={int(auto_leveling)}'
+             
+             if filename:
+                 logging.info(f'[Kobra] Not MQTT print file: {filename}')
+@@ -2391,6 +2439,31 @@
+         await self.refresh_status()
+ 
+ 
++class LedPowerDevice(ShellPowerDevice):
++    """Printer light whose state is read from its GPIO.
++
++    The stock firmware also switches the light on its own. Remembering only our last command then showed the
++    wrong state, and Moonraker skipped an "off" for a light it already believed to be off.
++    """
++    def __init__(self, config, gpio):
++        super().__init__(config)
++        self.gpio_path = None if gpio is None else f'/sys/class/gpio/gpio{gpio}/value'
++        self.settled_at = 0
++
++    async def refresh_status(self):
++        if self.gpio_path is None or time.monotonic() < self.settled_at:
++            return
++        try:
++            with open(self.gpio_path, 'r') as f:
++                self.state = 'on' if f.read().strip() == '1' else 'off'
++        except OSError:
++            pass  # GPIO not exported: keep the last known state
++
++    async def set_power(self, state):
++        # gklib switches the light a moment after it gets the request; don't read the old level back
++        self.settled_at = time.monotonic() + 1
++        await super().set_power(state)
++
+ 
+ def load_component(config):
+     return Kobra(config)
