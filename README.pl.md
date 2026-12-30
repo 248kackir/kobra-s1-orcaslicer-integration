@@ -83,7 +83,9 @@ Bez poprawki wtyczka działa, ale bez tych trzech rzeczy. Zrób kopię oryginaln
 
 ## Licencje
 
-Plik `rinkhals/kobra.py` pochodzi z Rinkhals i jest na licencji MIT (`rinkhals/LICENSE`). Profile powstały na podstawie profili OrcaSlicera i Anycubic Slicer Next. Dla reszty projektu licencji jeszcze nie wybrano.
+Copyright (C) 2026 248kackir. Projekt jest na licencji [GNU Affero General Public License, wersja 3](LICENSE) (AGPL-3.0), bez żadnej gwarancji. Profile powstały na podstawie profili OrcaSlicera i Anycubic Slicer Next.
+
+Wyjątek: plik `rinkhals/kobra.py` pochodzi z Rinkhals i zostaje na licencji MIT (`rinkhals/LICENSE`).
 
 ## Podziękowania
 

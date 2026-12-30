@@ -87,7 +87,9 @@ The plugin works without the fix, just without these three things. Back up the o
 
 ## Licences
 
-`rinkhals/kobra.py` comes from Rinkhals and is under the MIT licence (`rinkhals/LICENSE`). The presets are based on OrcaSlicer and Anycubic Slicer Next presets. No licence has been chosen yet for the rest of the project.
+Copyright (C) 2026 248kackir. The project is licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0), without any warranty. The presets are based on OrcaSlicer and Anycubic Slicer Next presets.
+
+Exception: `rinkhals/kobra.py` comes from Rinkhals and stays under the MIT licence (`rinkhals/LICENSE`).
 
 ## Credits
 
