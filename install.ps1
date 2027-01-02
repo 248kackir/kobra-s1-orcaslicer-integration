@@ -1,7 +1,10 @@
 ﻿<#
 Installer for the Anycubic Kobra S1 & ACE Pro integration for OrcaSlicer.
-Start it with Install.cmd. It only adds files: existing presets are never overwritten.
+It only adds files: existing presets are never overwritten. Start it with:
+  Install.cmd            standard Kobra S1 with a 0.4 hardened steel (HS) nozzle
+  Install-FlowTech.cmd   the author's printer: Micro Swiss FlowTech hotend and Funssor bed kit
 
+  -Setup       standard or flowtech; set by the files above
   -PrinterIP   printer address (asked for if missing)
   -Language    en or pl (default: Windows language)
   -PrinterFix  only install the optional kobra.py fix on the printer
@@ -9,6 +12,7 @@ Start it with Install.cmd. It only adds files: existing presets are never overwr
   -OrcaData, -OrcaDir, -Ssh, -NoOrcaCheck   for portable installs and tests
 #>
 param(
+    [ValidateSet('standard', 'flowtech')][string]$Setup = 'standard',
     [string]$PrinterIP = '',
     [ValidateSet('', 'en', 'pl')][string]$Language = '',
     [switch]$PrinterFix,
@@ -21,6 +25,17 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 $Root = $PSScriptRoot
+# Folders are installed in this order and the first preset of a given name wins, so FlowTech values come before the standard ones.
+if ($Setup -eq 'flowtech') {
+    $Starter = 'Install-FlowTech.cmd'
+    $PrinterPreset = 'Anycubic Kobra S1 0.4 FlowTech'
+    $Folders = 'profiles-flowtech\printer', 'profiles-flowtech\filaments', 'profiles\filaments', 'profiles\process', 'profiles\drying'
+} else {
+    $Starter = 'Install.cmd'
+    $PrinterPreset = 'Anycubic Kobra S1 0.4 HS'
+    $Folders = 'profiles\printer', 'profiles\filaments', 'profiles\process', 'profiles\drying'
+}
+$PresetTypes = @{ printer = 'machine'; filaments = 'filament'; process = 'process'; drying = 'filament' }
 $OrcaVersion = '2.5.5'
 $RinkhalsVersion = '20261214_01_test'
 $Md5Original = 'cbc0b9c021d046ba1c090acd868934cc'
@@ -85,8 +100,9 @@ function Install-PrinterFix {
 
 # ---------------------------------------------------------------- checks
 Write-Host (T 'Anycubic Kobra S1 & ACE Pro integration for OrcaSlicer - installer' 'Integracja Anycubic Kobra S1 i ACE Pro z OrcaSlicerem - instalator') -ForegroundColor White
-foreach ($need in 'kobra_s1_edition.py', 'profiles', 'orca-drying\Anycubic Kobra S1.json', 'rinkhals\kobra.py') {
-    if (-not (Test-Path -LiteralPath (Join-Path $Root $need))) { Stop-Install (T "Missing: $need. Extract the whole ZIP file first, then run Install.cmd from the extracted folder." "Brakuje: $need. Najpierw rozpakuj cały plik ZIP i uruchom Install.cmd z rozpakowanego folderu.") }
+Write-Host (T "Setup: $PrinterPreset" "Konfiguracja: $PrinterPreset")
+foreach ($need in @('kobra_s1_edition.py') + $Folders + 'orca-drying\Anycubic Kobra S1.json' + 'rinkhals\kobra.py') {
+    if (-not (Test-Path -LiteralPath (Join-Path $Root $need))) { Stop-Install (T "Missing: $need. Extract the whole ZIP file first, then run $Starter from the extracted folder." "Brakuje: $need. Najpierw rozpakuj cały plik ZIP i uruchom $Starter z rozpakowanego folderu.") }
 }
 if ($PrinterFix) { Read-PrinterIP; Install-PrinterFix; exit 0 }
 
@@ -157,20 +173,27 @@ else {
 }
 
 Step (T 'Presets' 'Profile')
-foreach ($kind in @(@('printer', 'machine'), @('filaments', 'filament'), @('process', 'process'), @('drying', 'filament'))) {
-    $dir = Join-Path $userDir $kind[1]
+$installed = @{}
+foreach ($folder in $Folders) {
+    $kind = Split-Path $folder -Leaf
+    $dir = Join-Path $userDir $PresetTypes[$kind]
     [void](New-Item -ItemType Directory -Force -Path $dir)
-    $added = 0; $kept = 0
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Root "profiles\$($kind[0])") -Filter '*.json') {
+    $added = 0; $kept = @()
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Root $folder) -Filter '*.json') {
         $text = [IO.File]::ReadAllText($file.FullName)
         $preset = ($text | ConvertFrom-Json).name   # OrcaSlicer needs the file named after the preset
         $path = Join-Path $dir "$preset.json"
-        if ((Test-Path -LiteralPath $path) -or (Test-Path -LiteralPath (Join-Path $dir "base\$preset.json"))) { $kept++; continue }
-        if ($kind[0] -eq 'printer') { $text = ([regex]'\{').Replace($text, "{`n    `"print_host`": `"$PrinterIP`",", 1) }
+        if ($installed[$path]) { continue }
+        if ((Test-Path -LiteralPath $path) -or (Test-Path -LiteralPath (Join-Path $dir "base\$preset.json"))) { $kept += $preset; continue }
+        if ($kind -eq 'printer') { $text = ([regex]'\{').Replace($text, "{`n    `"print_host`": `"$PrinterIP`",", 1) }
         Write-Text $path $text
+        $installed[$path] = $true
         $added++
     }
-    Ok (T "$($kind[0]): $added added, $kept already there (left unchanged)" "$($kind[0]): dodano $added, już było $kept (bez zmian)")
+    Ok (T "${folder}: $added added, $($kept.Count) already there (left unchanged)" "${folder}: dodano $added, już było $($kept.Count) (bez zmian)")
+    if ($folder -eq 'profiles-flowtech\filaments' -and $kept) {
+        Warn (T "These presets already existed, so their FlowTech values were not applied: $($kept -join ', '). To get them, delete these presets in OrcaSlicer and run the installer again." "Te profile już istniały, więc nie dostały wartości dla FlowTech: $($kept -join ', '). Aby je dostać, usuń te profile w Orce i uruchom instalator ponownie.")
+    }
 }
 
 Step (T 'Drying window file' 'Plik okna suszenia')
@@ -198,6 +221,6 @@ if (-not $Yes) {
 
 Step (T 'Done. Now in OrcaSlicer:' 'Gotowe. Teraz w OrcaSlicerze:')
 Write-Host (T '   1. Start OrcaSlicer and allow the plugin to connect to the printer.' '   1. Uruchom OrcaSlicera i pozwól wtyczce połączyć się z drukarką.')
-Write-Host (T '   2. Select the printer "Anycubic Kobra S1 0.4 FlowTech".' '   2. Wybierz drukarkę „Anycubic Kobra S1 0.4 FlowTech”.')
+Write-Host (T "   2. Select the printer `"$PrinterPreset`"." ('   2. Wybierz drukarkę „' + $PrinterPreset + '”.'))
 Write-Host (T '   3. Open the Device tab, then click the filament sync button.' '   3. Otwórz zakładkę Urządzenie, a potem kliknij synchronizację filamentów.')
 exit 0

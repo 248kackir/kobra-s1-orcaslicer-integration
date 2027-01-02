@@ -1,0 +1,72 @@
+{
+    "adaptive_pressure_advance_model": [
+        "0,0,0\n0,0,0"
+    ],
+    "filament_deretraction_speed": [
+        "30"
+    ],
+    "filament_end_gcode": [
+        "; filament end gcode "
+    ],
+    "filament_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+        "0.94"
+    ],
+    "filament_retract_before_wipe": [
+        "0%"
+    ],
+    "filament_retract_lift_above": [
+        "0.3"
+    ],
+    "filament_retract_lift_below": [
+        "249"
+    ],
+    "filament_retract_lift_enforce": [
+        "All Surfaces"
+    ],
+    "filament_retract_restart_extra": [
+        "0"
+    ],
+    "filament_retract_when_changing_layer": [
+        "1"
+    ],
+    "filament_retraction_length": [
+        "0.5"
+    ],
+    "filament_retraction_minimum_travel": [
+        "1"
+    ],
+    "filament_retraction_speed": [
+        "30"
+    ],
+    "filament_settings_id": [
+        "Anycubic PLA Matte @Kobra S1 0.4 HS"
+    ],
+    "filament_wipe": [
+        "1"
+    ],
+    "filament_wipe_distance": [
+        "1"
+    ],
+    "filament_z_hop": [
+        "0.4"
+    ],
+    "filament_z_hop_types": [
+        "Slope Lift"
+    ],
+    "from": "User",
+    "inherits": "Anycubic PLA @Anycubic Kobra S1 0.4 nozzle",
+    "name": "Anycubic PLA Matte @Kobra S1 0.4 HS",
+    "nozzle_temperature": [
+        "215"
+    ],
+    "pressure_advance": [
+        "0.045"
+    ],
+    "temperature_vitrification": [
+        "45"
+    ],
+    "version": "1.3.2504.18"
+}

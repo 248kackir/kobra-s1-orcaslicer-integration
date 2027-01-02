@@ -2,7 +2,9 @@
 
 **English** | [Polski](INSTALL.pl.md)
 
-This guide rebuilds the whole setup: OrcaSlicer 2.5.5 on Windows, Anycubic Kobra S1 with Rinkhals `20261214_01_test`, ACE Pro, 0.4 nozzle.
+This guide installs the **standard setup**: OrcaSlicer 2.5.5 on Windows, Anycubic Kobra S1 with Rinkhals `20261214_01_test`, ACE Pro and a 0.4 hardened steel (HS) nozzle.
+
+For a printer with a Micro Swiss FlowTech hotend and a Funssor bed kit, see **[INSTALL-FLOWTECH.md](INSTALL-FLOWTECH.md)**.
 
 Replace `PRINTER_IP` with your printer's address everywhere (shown on its screen, in the network settings).
 
@@ -13,7 +15,7 @@ Replace `PRINTER_IP` with your printer's address everywhere (shown on its screen
 1. Close OrcaSlicer.
 2. On the repository page: **Code → Download ZIP**. Extract the whole file.
 3. Double-click **`Install.cmd`** in the extracted folder and enter `PRINTER_IP`.
-4. Start OrcaSlicer, allow the plugin to connect to the printer and select **Anycubic Kobra S1 0.4 FlowTech**.
+4. Start OrcaSlicer, allow the plugin to connect to the printer and select **Anycubic Kobra S1 0.4 HS**.
 5. Go through the [checklist](#6-checklist).
 
 **Windows may show a warning**, because the file comes from the internet and is not signed. Choose **More info → Run anyway**. You can read the script first: `install.ps1` is plain text.
@@ -69,18 +71,18 @@ In OrcaSlicer: **File → Import → Import Configs**. You can select several fi
 
 | Folder | Contents |
 |---|---|
-| `profiles/printer` | Kobra S1 with a FlowTech 0.4 nozzle, plugin agent, 300x300 preview |
-| `profiles/filaments` | 29 `@Kobra S1 0.4 HS` presets plus Professional Lab PETG-CF and Rosa3D Starter |
+| `profiles/printer` | Kobra S1 with a 0.4 HS nozzle, plugin agent, 300x300 preview |
+| `profiles/filaments` | 29 `@Kobra S1 0.4 HS` presets |
 | `profiles/process` | 9 process presets carried over from Anycubic Slicer Next |
 | `profiles/drying` | 8 `ACE … suszenie` presets ("suszenie" is Polish for drying) |
 
 - If OrcaSlicer asks to overwrite a preset with the same name, agree only if it holds no changes of your own.
 - The `ACE … suszenie` presets only unlock the drying window and set the 55°C limit for ACE Pro. They are not for printing, so OrcaSlicer does not show them in the filament list.
-- Using a nozzle other than the hardened steel FlowTech? Check its type and temperatures before printing.
+- Using a nozzle other than 0.4 hardened steel? Check its type and the temperatures before printing.
 
 ## 4. Connecting to the printer
 
-1. Select the **Anycubic Kobra S1 0.4 FlowTech** printer.
+1. Select the **Anycubic Kobra S1 0.4 HS** printer.
 2. Enter `PRINTER_IP` in the connection settings (it is deliberately left out of this repository).
 3. Printer settings → Basic information → Advanced → **Printer Agent** should show "Anycubic Kobra S1 (Rinkhals)". If not, select it.
 4. Save the preset, restart OrcaSlicer and agree when the plugin asks to connect to the printer.
@@ -139,12 +141,7 @@ Then turn the printer off and on. A Rinkhals update overwrites the fix.
 
 ## 7. Custom RFID tags
 
-The fields are described in the [README](README.md#custom-rfid-tags). Ready-made codes for the included presets:
-
-| Preset | SKU | Type |
-|---|---|---|
-| Rosa3D Starter | `KS-ROSA3DSTARTER` | `PLA` |
-| Professional Lab PETG-CF | `KS-PROFESSIONAL` | `PETG` |
+The fields and an example code are described in the [README](README.md#custom-rfid-tags).
 
 ## Troubleshooting
 

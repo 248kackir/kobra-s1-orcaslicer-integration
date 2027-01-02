@@ -2,7 +2,9 @@
 
 [English](INSTALL.md) | **Polski**
 
-Instrukcja odtwarza całą konfigurację: OrcaSlicer 2.5.5 na Windows, Anycubic Kobra S1 z Rinkhals `20261214_01_test`, ACE Pro, dysza 0.4.
+Instrukcja instaluje **konfigurację standardową**: OrcaSlicer 2.5.5 na Windows, Anycubic Kobra S1 z Rinkhals `20261214_01_test`, ACE Pro i dysza 0.4 ze stali hartowanej (HS).
+
+Drukarka z hotendem Micro Swiss FlowTech i zestawem stołu Funssor ma osobną instrukcję: **[INSTALL-FLOWTECH.pl.md](INSTALL-FLOWTECH.pl.md)**.
 
 Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej ekranie, w ustawieniach sieci).
 
@@ -13,7 +15,7 @@ Wszędzie, gdzie jest `ADRES_IP`, wpisz adres swojej drukarki (widać go na jej 
 1. Zamknij Orkę.
 2. Na stronie repozytorium: **Code → Download ZIP**. Rozpakuj cały plik.
 3. W rozpakowanym folderze kliknij dwa razy **`Install.cmd`** i wpisz `ADRES_IP`.
-4. Uruchom Orkę, pozwól wtyczce połączyć się z drukarką i wybierz **Anycubic Kobra S1 0.4 FlowTech**.
+4. Uruchom Orkę, pozwól wtyczce połączyć się z drukarką i wybierz **Anycubic Kobra S1 0.4 HS**.
 5. Przejdź [listę kontrolną](#6-sprawdzenie).
 
 **Windows może pokazać ostrzeżenie**, bo plik pochodzi z internetu i nie jest podpisany. Wybierz **Więcej informacji → Uruchom mimo to**. Skrypt możesz najpierw przeczytać: `install.ps1` to zwykły tekst.
@@ -69,18 +71,18 @@ W Orce: **Plik → Importuj → Importuj konfiguracje** (Import Configs). Możes
 
 | Folder | Co zawiera |
 |---|---|
-| `profiles/printer` | Kobra S1 z dyszą FlowTech 0.4, agent wtyczki, podgląd 300x300 |
-| `profiles/filaments` | 29 profili `@Kobra S1 0.4 HS` oraz Professional Lab PETG-CF i Rosa3D Starter |
+| `profiles/printer` | Kobra S1 z dyszą 0.4 HS, agent wtyczki, podgląd 300x300 |
+| `profiles/filaments` | 29 profili `@Kobra S1 0.4 HS` |
 | `profiles/process` | 9 profili druku przeniesionych z Anycubic Slicer Next |
 | `profiles/drying` | 8 profili `ACE … suszenie` |
 
 - Gdy Orka zapyta o zastąpienie profilu o tej samej nazwie, zgódź się tylko wtedy, gdy nie masz w nim własnych zmian.
 - Profile `ACE … suszenie` tylko odblokowują okno suszenia i ustawiają limit 55°C dla ACE Pro. Nie drukuje się nimi, dlatego Orka nie pokazuje ich na liście filamentów.
-- Masz inną dyszę niż FlowTech ze stali hartowanej? Sprawdź jej typ i temperatury przed drukiem.
+- Masz inną dyszę niż 0.4 ze stali hartowanej? Sprawdź jej typ i temperatury przed drukiem.
 
 ## 4. Połączenie z drukarką
 
-1. Wybierz drukarkę **Anycubic Kobra S1 0.4 FlowTech**.
+1. Wybierz drukarkę **Anycubic Kobra S1 0.4 HS**.
 2. W ustawieniach połączenia wpisz `ADRES_IP` (w repozytorium celowo go nie ma).
 3. Ustawienia drukarki → Podstawowe informacje → Zaawansowane → **Agent drukarki** powinien pokazywać „Anycubic Kobra S1 (Rinkhals)”. Jeśli nie, wybierz go.
 4. Zapisz profil, uruchom Orkę ponownie i zgódź się, gdy wtyczka poprosi o połączenie z drukarką.
@@ -139,12 +141,7 @@ Potem wyłącz i włącz drukarkę. Aktualizacja Rinkhals nadpisuje poprawkę.
 
 ## 7. Własne tagi RFID
 
-Opis pól jest w [README](README.pl.md#własne-tagi-rfid). Gotowe kody dla dołączonych profili:
-
-| Profil | SKU | Type |
-|---|---|---|
-| Rosa3D Starter | `KS-ROSA3DSTARTER` | `PLA` |
-| Professional Lab PETG-CF | `KS-PROFESSIONAL` | `PETG` |
+Opis pól i przykładowy kod są w [README](README.pl.md#własne-tagi-rfid).
 
 ## Gdy coś nie działa
 

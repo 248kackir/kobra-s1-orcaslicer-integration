@@ -2,23 +2,23 @@
     "filament_extruder_variant": [
         "Direct Drive Standard"
     ],
+    "filament_flow_ratio": [
+        "0.94"
+    ],
     "filament_max_volumetric_speed": [
         "16"
     ],
     "filament_settings_id": [
-        "Rosa3D Starter"
-    ],
-    "filament_vendor": [
-        "Rosa3D"
+        "Anycubic PLA @Kobra S1 0.4 HS"
     ],
     "from": "User",
     "inherits": "Anycubic PLA @Anycubic Kobra S1 0.4 nozzle",
-    "name": "Rosa3D Starter",
+    "name": "Anycubic PLA @Kobra S1 0.4 HS",
     "nozzle_temperature": [
-        "215"
+        "210"
     ],
-    "pressure_advance": [
-        "0.05"
+    "nozzle_temperature_initial_layer": [
+        "210"
     ],
     "slow_down_layer_time": [
         "12"

@@ -3,7 +3,7 @@
 # dependencies = []
 # [tool.orcaslicer.plugin]
 # name = "Kobra S1 ACE Pro Integration"
-# version = "0.8.8"
+# version = "0.9.2"
 # description = "Local integration of the Anycubic Kobra S1 (Rinkhals) and ACE Pro with OrcaSlicer's own buttons: filament sync and the Device tab. English and Polish."
 # author = "248kackir"
 # ///
@@ -31,7 +31,7 @@ import zlib
 
 import orca
 
-KOBRA_EDITION_VERSION = "0.8.8"
+KOBRA_EDITION_VERSION = "0.9.2"
 KOBRA_AGENT_ID = "kobra_s1_rinkhals_local"
 KOBRA_AGENT_NAME = "Anycubic Kobra S1 (Rinkhals)"
 KOBRA_PORT = 7125
@@ -46,9 +46,60 @@ KOBRA_ANSWER_SECONDS = 8  # after a command every status is sent, because Orca i
 KOBRA_SPEEDS = {1: 50, 2: 100, 3: 124, 4: 166}  # Orca's Silent / Standard / Sport / Ludicrous, in percent
 KOBRA_SIDE_FANS = {2: "box_fan", 3: "air_filter_fan"}  # Orca's auxiliary (P2) and exhaust (P3) fan
 KOBRA_LIGHT = "chamber_light"  # Moonraker power device
+KOBRA_PAUSE_SECONDS = 8  # how long to wait for the reason of a pause
+KOBRA_ERROR_SECONDS = 5  # how often the printer's console is checked for errors
+KOBRA_JOURNAL_SECONDS = 24 * 3600  # errors older than this leave the HMS page
+KOBRA_JOURNAL_SIZE = 20
 KOBRA_READY_STATUS = (1, 2)
+# Error codes of the Kobra's firmware: (importance on Orca's HMS page: 1 fatal, 2 serious, 3 common; text).
+KOBRA_ERRORS = {
+    "10010505": (3, "The printer is still busy with another task. Try again in a moment."),
+    "10010506": (3, "The printer is shutting down."),
+    "10011499": (2, "The nozzle's pressure sensor failed while homing Z. Clean the nozzle and the bed."),
+    "10011500": (2, "Homing failed. Check that nothing blocks the toolhead or the bed."),
+    "10011501": (2, "Extrusion error."),
+    "10011502": (2, "Bed levelling failed. Clean the nozzle and the plate, then try again."),
+    "10011503": (2, "The levelling sensor triggered too early."),
+    "10011504": (2, "The levelling sensor is not calibrated."),
+    "10011505": (2, "The levelling sensor did not trigger."),
+    "10011506": (2, "The levelling sensor may be damaged."),
+    "10011507": (1, "Nozzle temperature sensor error. Turn the printer off and check the sensor's cable."),
+    "10011508": (1, "Bed temperature sensor error. Turn the printer off and check the sensor's cable."),
+    "10011509": (3, "The print record does not exist."),
+    "10011510": (3, "The G-code file does not exist on the printer."),
+    "10011511": (1, "The nozzle does not heat up correctly. Check the hotend and its cables."),
+    "10011512": (1, "The bed does not heat up correctly."),
+    "10011600": (3, "Home the axes first."),
+    "10011601": (3, "The move would leave the print area."),
+    "10011602": (3, "Home the X and Y axes first."),
+    "10011700": (3, "Invalid ACE slot number."),
+    "10011701": (3, "Invalid ACE number."),
+    "10011702": (2, "The ACE was not found. Check its cable."),
+    "10011703": (2, "The printer detects unknown filament in the toolhead. Unload it; if there is none, check the toolhead's filament sensor."),
+    "10011704": (3, "Invalid drying temperature."),
+    "10011705": (3, "Invalid drying time."),
+    "10011706": (3, "Invalid ACE fan speed."),
+    "10011707": (3, "Invalid filament type for the ACE."),
+    "10011708": (2, "The ACE did not answer in time."),
+    "10011709": (3, "This spool's data cannot be edited."),
+    "10011710": (2, "Feeding the filament took too long. Check the spool and the tube from the ACE to the toolhead."),
+    "10011711": (2, "Retracting the filament took too long. Check the spool and the tube from the ACE to the toolhead."),
+    "10011712": (2, "The ACE was not ready in time."),
+    "10011713": (2, "The ACE did not finish its task in time."),
+    "10011714": (2, "No communication with the ACE. Check its cable."),
+    "10011715": (3, "Heat the nozzle first."),
+    "10011716": (2, "There is no filament in the toolhead."),
+    "10011717": (2, "The ACE slot is empty."),
+    "10011718": (2, "The filament is stuck. Check the nozzle, the extruder and the spool."),
+    "10011719": (2, "The filament is tangled. Check the spool and the tube from the ACE to the toolhead."),
+    "10011720": (2, "The filament has run out."),
+    "10011721": (2, "The ACE's feeder gear is stuck."),
+    "10011722": (2, "The ACE is disconnected. Check its cable."),
+    "10011723": (2, "The ACE does not hold enough filaments for this print."),
+    "10011801": (1, "Motor wiring error. Turn the printer off and check the motor cables."),
+}
 KOBRA_LOCK = threading.RLock()
-KOBRA_RUNTIME = {"agent": None, "polish": False, "mappings": {}, "queued_jobs": {}}
+KOBRA_RUNTIME = {"agent": None, "polish": False, "language": "en", "mappings": {}, "queued_jobs": {}}
 KOBRA_OK = 0
 KOBRA_ERR_INVALID_HANDLE = -1
 KOBRA_ERR_INVALID_RESULT = -19
@@ -65,7 +116,8 @@ def _kobra_read_language():
     """Orca tells its language on the UI thread only, so it is read when Orca calls the plugin there."""
     if threading.current_thread() is threading.main_thread():
         try:
-            KOBRA_RUNTIME["polish"] = str(orca.host.app_info()["language"]).lower().startswith("pl")
+            KOBRA_RUNTIME["language"] = str(orca.host.app_info()["language"])
+            KOBRA_RUNTIME["polish"] = KOBRA_RUNTIME["language"].lower().startswith("pl")
         except Exception as exc:
             _kobra_log("Orca's language is unknown: %s" % exc)
 
@@ -468,12 +520,15 @@ def _kobra_local_profile_catalog():
     opc_catalog = _kobra_opc_catalog()
     for name in list(collection.preset_names()):
         preset = collection.find_preset(name)
-        if preset is None or not _kobra_allowed_profile(preset, str(name)):
+        if preset is None:
+            continue
+        factory = _kobra_factory_profile(preset, str(name))
+        if not factory and not _kobra_allowed_profile(preset, str(name)):
             continue
         parent = str(_kobra_preset_value(preset, "inherits", "") or "").strip()
         if not parent:
             parent = str(_kobra_read_json(_kobra_profile_file(preset)).get("inherits") or "").strip()
-        parent_id, _owner = _kobra_opc_value(opc_catalog, parent, "filament_id")
+        parent_id, _owner = _kobra_opc_value(opc_catalog, str(name) if factory else parent, "filament_id")
         result.append({
             "name": str(name),
             "vendor": str(_kobra_preset_value(preset, "filament_vendor", "") or ""),
@@ -481,9 +536,10 @@ def _kobra_local_profile_catalog():
             "parent": parent,
             "parent_id": str(parent_id or "") if str(parent_id or "").upper()[:2] != "SM" else "",
             "k": _kobra_profile_k(preset),
+            "factory": factory,
         })
     result.sort(key=lambda p: (p["name"].lower().startswith("generic "), p["name"].lower()))
-    _kobra_log("HS presets available for the ACE: %d" % len(result))
+    _kobra_log("Presets available for the ACE: %d, factory ones among them: %d" % (len(result), sum(p["factory"] for p in result)))
     return result
 
 
@@ -500,6 +556,21 @@ def _kobra_allowed_profile(preset, name):
     except Exception:
         return False
     return str(_kobra_preset_value(preset, "filament_vendor", "") or "").strip().lower() not in ("", "anycubic", "generic")
+
+
+def _kobra_factory_profile(preset, name):
+    """One of Orca's own presets made for the Kobra S1 that fits the selected printer; used only where the user has none."""
+    try:
+        if "@Anycubic Kobra S1" not in name or preset.is_user() or not preset.is_compatible:
+            return False
+    except Exception:
+        return False
+    return str(_kobra_preset_value(preset, "filament_vendor", "") or "").strip().lower() not in ("", "generic")
+
+
+def _kobra_by_priority(found):
+    """The user's own presets, or the factory ones when there are none."""
+    return [p for p in found if not p.get("factory")] or found
 
 
 # Longest/most specific first: PETG before PET, PA6 before PA.
@@ -566,6 +637,7 @@ def _kobra_profile_for_code(slot, profiles):
     wanted = _kobra_plain(code.split("KS-", 1)[1])
     names = [(_kobra_plain(p["name"].split(" @")[0]), p) for p in profiles]
     found = [p for name, p in names if name == wanted] or [p for name, p in names if len(wanted) >= 4 and name.startswith(wanted)]
+    found = _kobra_by_priority(found)
     if len(found) > 1:
         return None, _t("tag code %s matches several presets") % code
     if not found:
@@ -617,11 +689,105 @@ def _kobra_save_mapping(slot, name):
 
 
 def _kobra_profile_for_filament_id(filament_id, profiles):
-    """The spool editor lists factory presets; return the HS preset that corresponds to the picked one."""
-    found = [p for p in profiles if filament_id and p.get("parent_id") == filament_id]
+    """The spool editor lists factory presets; return the user's preset for the picked one, or that one itself."""
+    found = _kobra_by_priority([p for p in profiles if filament_id and p.get("parent_id") == filament_id])
     same = [p for p in found if p["name"].split(" @")[0] == str(p.get("parent") or "").split(" @")[0]]
     best = same or found
     return best[0] if len(best) == 1 else None
+
+
+class _KobraTray:
+    """Windows notifications, seen with Orca minimised too.
+
+    Windows ties one to an icon next to the clock and withdraws it with the icon. So the icon stays until the user is
+    back in Orca, and then goes away by itself.
+    """
+
+    def __init__(self):
+        self._lock, self._texts, self._thread, self._stop = threading.Lock(), [], None, threading.Event()
+
+    def show(self, text):
+        if os.name != "nt":
+            return
+        try:
+            with self._lock:
+                self._texts = (self._texts + [text])[-5:]
+                if self._thread is None:
+                    self._stop = threading.Event()
+                    self._thread = threading.Thread(target=self._run, args=(self._stop,), name="kobra-s1-tray", daemon=True)
+                    self._thread.start()
+        except Exception as exc:
+            self._thread = None
+            _kobra_log("Windows notification failed: %s" % exc)
+
+    def close(self):
+        self._stop.set()
+
+    def _run(self, stop):
+        try:
+            self._serve(stop)
+        except Exception as exc:
+            _kobra_log("Windows notification failed: %s" % exc)
+        finally:
+            with self._lock:
+                if self._thread is threading.current_thread():
+                    self._texts, self._thread = [], None
+
+    def _serve(self, stop):
+        import ctypes
+        from ctypes import wintypes as w
+
+        class Data(ctypes.Structure):  # NOTIFYICONDATAW
+            _fields_ = [("cbSize", w.DWORD), ("hWnd", w.HWND), ("uID", w.UINT), ("uFlags", w.UINT), ("uCallbackMessage", w.UINT),
+                        ("hIcon", w.HICON), ("szTip", w.WCHAR * 128), ("dwState", w.DWORD), ("dwStateMask", w.DWORD),
+                        ("szInfo", w.WCHAR * 256), ("uVersion", w.UINT), ("szInfoTitle", w.WCHAR * 64), ("dwInfoFlags", w.DWORD),
+                        ("guidItem", ctypes.c_byte * 16), ("hBalloonIcon", w.HICON)]
+
+        user, shell, kernel = (ctypes.WinDLL(name, use_last_error=True) for name in ("user32", "shell32", "kernel32"))
+        user.CreateWindowExW.restype = user.GetForegroundWindow.restype = w.HWND
+        user.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+        user.DestroyWindow.argtypes, user.DestroyIcon.argtypes = [w.HWND], [w.HICON]
+        user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        shell.ExtractIconExW.argtypes = [w.LPCWSTR, ctypes.c_int, ctypes.POINTER(w.HICON), ctypes.POINTER(w.HICON), w.UINT]
+        shell.Shell_NotifyIconW.argtypes, shell.Shell_NotifyIconW.restype = [w.DWORD, ctypes.POINTER(Data)], w.BOOL
+        kernel.GetModuleFileNameW.argtypes = [w.HMODULE, w.LPWSTR, w.DWORD]
+
+        path, icon = ctypes.create_unicode_buffer(1024), w.HICON()
+        kernel.GetModuleFileNameW(None, path, 1024)
+        shell.ExtractIconExW(path, 0, ctypes.byref(icon), None, 1)
+        window = user.CreateWindowExW(0, "STATIC", "Kobra S1", 0, 0, 0, 0, 0, w.HWND(-3), None, None, None)  # -3: never visible
+        data = Data(cbSize=ctypes.sizeof(Data), hWnd=window, uID=1, hIcon=icon, hBalloonIcon=icon)
+        data.uFlags = 0x2 | 0x4 | 0x10 | 0x80  # icon, tip, info, show the tip
+        data.dwInfoFlags = (0x4 | 0x20 if icon else 0x1) | 0x80  # Orca's icon, large; respect "do not disturb"
+        data.szInfoTitle = "Kobra S1"
+        added, shown = False, 0.0
+        try:
+            while not stop.is_set():
+                age = time.monotonic() - shown
+                with self._lock:
+                    text = self._texts.pop(0) if self._texts and (not added or age >= 5) else None
+                if text:
+                    data.szInfo, data.szTip = (text if len(text) < 256 else text[:254] + "…"), ("Kobra S1: " + text)[:127]
+                    if not shell.Shell_NotifyIconW(1 if added else 0, ctypes.byref(data)):  # NIM_MODIFY / NIM_ADD
+                        raise OSError("Shell_NotifyIcon was refused")
+                    added, shown = True, time.monotonic()
+                elif age >= 15:
+                    owner = w.DWORD()
+                    user.GetWindowThreadProcessId(user.GetForegroundWindow(), ctypes.byref(owner))
+                    with self._lock:
+                        if owner.value == os.getpid() and not self._texts:
+                            self._thread = None  # a later message starts a new thread
+                            return
+                stop.wait(0.5)
+        finally:
+            if added:
+                shell.Shell_NotifyIconW(2, ctypes.byref(data))  # NIM_DELETE
+            user.DestroyWindow(window)
+            if icon:
+                user.DestroyIcon(icon)
+
+
+KOBRA_TRAY = _KobraTray()
 
 
 def _kobra_notify(text):
@@ -631,6 +797,7 @@ def _kobra_notify(text):
     until it is closed; "important" fades after 20 seconds, unseen by anyone who is away or on the Device tab.
     """
     _kobra_log(text)
+    KOBRA_TRAY.show(text)
     try:
         ui = orca.host.ui
         ui.push_notification(ui.NotificationLevel.WarningNotificationLevel, "Kobra S1: " + text)
@@ -663,12 +830,14 @@ def _kobra_match_profile(slot, profiles, mappings=None):
     own_brand = [p for p in found if str(p.get("vendor") or "").strip().lower() not in ("", "anycubic")
                  and str(p["vendor"]).strip().lower() in label]
     anycubic = [p for p in found if str(p.get("vendor") or "").strip().lower() == "anycubic"]
-    best = own_brand or anycubic
+    best = []
+    for factory in (False, True):  # the user's presets first
+        best = best or [p for p in own_brand if p["factory"] == factory] or [p for p in anycubic if p["factory"] == factory]
     if len(best) == 1:
         return best[0], _t("material and variant matched")
     if best:
         return None, _t("several presets match equally well — choose one yourself")
-    return None, _t("no HS preset for: %s — choose one yourself") % " ".join([base] + sorted(variants))
+    return None, _t("no matching preset for: %s — choose one yourself") % " ".join([base] + sorted(variants))
 
 
 def _kobra_matcher(profiles, mappings):
@@ -770,6 +939,82 @@ def _kobra_news(old, new, seconds):
         elif was.get("active") and not was.get("error") and now and not now.get("active") and seconds >= was["remain"] * 60 - 120:
             news.append(_t("Drying finished: %d°C, %s.") % (was["target"], _kobra_duration(was["minutes"])))
     return news
+
+
+def _kobra_read_errors(host, count):
+    """Errors from the printer's console, oldest first. The firmware reports them nowhere else."""
+    store = _kobra_http(host, "GET", "/server/gcode_store", query={"count": count}, timeout=5) or {}
+    errors = []
+    for item in store.get("gcode_store") or []:
+        text = str(item.get("message") or "").strip()
+        if item.get("type") == "response" and text.startswith("!!"):
+            match = re.search(r"code = (\d+), message = (.*)", text)
+            errors.append({"time": _kobra_num(item.get("time")), "code": match.group(1) if match else "",
+                           "text": (match.group(2) if match else text[2:]).strip()})
+    return errors
+
+
+def _kobra_error_text(error):
+    known = KOBRA_ERRORS.get(error["code"])
+    text = _t(known[1]) if known else error["text"][:200]
+    return "%s: %s" % (error["code"], text) if error["code"] else text
+
+
+def _kobra_hms_item(error):
+    """(entry of Orca's HMS list, key under which Orca looks up its text). The time keeps repeated errors apart."""
+    number = (int(error["code"]) if error["code"] else zlib.crc32(error["text"].encode())) & 0xFFFFFF
+    level, mark = KOBRA_ERRORS.get(error["code"], (2,))[0], int(error["time"]) & 0xFFFF
+    return {"attr": number << 8, "code": level << 16 | mark}, "%06X00000%d%04X" % (number, level, mark)
+
+
+def _kobra_data_dir():
+    return next((os.path.dirname(path) for path in _kobra_opc_system_dirs()), "")
+
+
+def _kobra_write_journal(dev_id, errors):
+    """Give Orca the texts for its HMS page; True when it can show them.
+
+    Orca reads them from <datadir>/hms/hms_<language>_<first 3 characters of the printer's id>.json, again every
+    minute as long as there is no matching "action" file. With Bambu's network plugin installed it would also ask
+    Bambu's server each time, so there the page stays empty.
+    """
+    base, prefix = _kobra_data_dir(), dev_id[:3]
+    if not base or not re.fullmatch(r"[A-Za-z0-9._-]{3}", prefix) or os.path.isdir(os.path.join(base, "plugins")):
+        return False
+    language = KOBRA_RUNTIME["language"]
+    language = "zh-cn" if language == "zh_CN" else language[:2].lower()
+    if language in ("", "uk", "cs", "ru", "tr", "pt", "ko"):
+        language = "en"  # as Orca does
+    texts = [{"ecode": _kobra_hms_item(error)[1],
+              "intro": time.strftime("%d.%m %H:%M", time.localtime(error["time"])) + "  ·  " + _kobra_error_text(error)}
+             for error in errors]
+    try:
+        os.makedirs(os.path.join(base, "hms"), exist_ok=True)
+        path = os.path.join(base, "hms", "hms_%s_%s.json" % (language, prefix))
+        with open(path + ".tmp", "w", encoding="utf-8") as file:
+            json.dump({"version": 1, "data": {"device_hms": {language: texts}}}, file, ensure_ascii=False)
+        os.replace(path + ".tmp", path)  # Orca may be reading it right now
+        return True
+    except OSError as exc:
+        _kobra_log("The error list was not saved: %s" % exc)
+        return False
+
+
+def _kobra_versions(host):
+    """Modules for Orca's Update page: Rinkhals and every ACE. An ACE needs a serial number, or Orca keeps asking."""
+    version, units = "", []
+    try:
+        paths = " ".join(str(root.get("path")) for root in _kobra_http(host, "GET", "/server/files/roots", timeout=5))
+        version = (re.search(r"/rinkhals/(\d[^/\s]*)/", paths) or ("", ""))[1]
+    except Exception as exc:
+        _kobra_log("The Rinkhals version is unknown: %s" % exc)
+    try:
+        units = _kobra_http(host, "GET", "/printer/filament_hub/info", timeout=5).get("infos") or []
+    except Exception as exc:
+        _kobra_log("The ACE version is unknown: %s" % exc)
+    return [{"name": "ota", "sw_ver": ("Rinkhals " + version).strip(), "product_name": "Anycubic Kobra S1"}] + [
+        {"name": "ams/%d" % _kobra_int(unit.get("id")), "sw_ver": str(unit.get("firmware")), "sn": str(unit.get("SN") or "-"),
+         "product_name": "ACE Pro %d" % (_kobra_int(unit.get("id")) + 1)} for unit in units if unit.get("firmware")]
 
 
 def _kobra_timelapse(host, on=None):
@@ -902,7 +1147,8 @@ def _kobra_device_payload(snapshot, profiles, mappings, sync_round=0):
         "nozzle_temper": round(snapshot.get("nozzle_temp", 0)), "nozzle_target_temper": snapshot.get("nozzle_target", 0),
         "bed_temper": round(snapshot.get("bed_temp", 0)), "bed_target_temper": snapshot.get("bed_target", 0),
         "fan_gear": _kobra_fan_gear(snapshot),
-        "subtask_name": snapshot.get("filename", ""), "gcode_file": snapshot.get("filename", ""),
+        # Orca's calibration wizard recognises its own print by the bare job name.
+        "subtask_name": re.sub(r"(_calib_mode)\.gcode$", r"\1", snapshot.get("filename", "")), "gcode_file": snapshot.get("filename", ""),
         "mc_percent": int(snapshot.get("progress", 0)), "mc_remaining_time": int(snapshot.get("remaining_s", 0) // 60),
         "layer_num": int(snapshot.get("layer", 0)), "total_layer_num": int(snapshot.get("total_layers", 0)),
         "spd_lvl": min(KOBRA_SPEEDS, key=lambda level: abs(KOBRA_SPEEDS[level] - snapshot.get("speed_pct", 100))),
@@ -988,6 +1234,11 @@ def _kobra_parse_device_message(raw):
                 return {"kind": "assign", "unit": unit, "slot": slot, "filament_id": str(body.get("tray_info_idx") or "")}
         if name == "extrusion_cali_get":
             return {"kind": "k_table"}
+        if name == "extrusion_cali_set" and isinstance(body.get("filaments"), list) and body["filaments"] \
+                and isinstance(body["filaments"][0], dict):
+            row = body["filaments"][0]  # one result at a time: manual calibration or an entry of "Manage Result"
+            return {"kind": "k_save", "tray": _kobra_int(row.get("tray_id"), -1), "index": _kobra_int(row.get("cali_idx"), -1),
+                    "filament_id": str(row.get("filament_id") or ""), "k": str(row.get("k_value") or "")}
         if name in ("extrusion_cali_sel", "extrusion_cali_set", "extrusion_cali_del"):
             return {"kind": "k_change", "unit": body.get("ams_id"), "slot": body.get("slot_id"),
                     "index": _kobra_int(body.get("cali_idx"), -1) if name == "extrusion_cali_sel" else -2}
@@ -1220,12 +1471,19 @@ def _kobra_open_job_gcode(path, member=None):
     raise RuntimeError(_t("Only .gcode files and sliced .3mf projects are supported. BGCODE files are not."))
 
 
-def _kobra_scan_gcode_stream(handle, declared_size=None):
+# Orca slices its calibration wizard's prints as for a Bambu printer, without the "T0" it writes in every other file.
+# Without it nothing tells the ACE which spool to feed, so it is added where Orca normally puts it.
+KOBRA_PREAMBLE = (b"M83 ; use relative distances", b"M82 ; use absolute distances")
+KOBRA_FIRST_TOOL = b"T0\n"
+
+
+def _kobra_scan_gcode_stream(handle, declared_size=None, calibration=False):
     """First pass: discover used tools and exact transformed body length, with bounded memory."""
     if declared_size is not None and declared_size > KOBRA_MAX_GCODE_BYTES:
         raise RuntimeError(_t("The G-code is over the 400 MB limit."))
     used = set()
     total = 0
+    preamble = False
     first_line = None
     last_byte = b""
     probe = bytearray()
@@ -1246,12 +1504,17 @@ def _kobra_scan_gcode_stream(handle, declared_size=None):
         match = pattern.match(line)
         if match:
             used.add(int(match.group("tool")))
+        preamble = preamble or line.startswith(KOBRA_PREAMBLE)
         last_byte = line[-1:]
     if total == 0:
         raise RuntimeError(_t("The G-code file is empty."))
     if b"\x00" in probe:
         raise RuntimeError(_t("The selected G-code looks like a binary file. Turn off BGCODE and export plain G-code."))
 
+    add_tool = calibration and not used and preamble
+    if add_tool:
+        used.add(0)
+        total += len(KOBRA_FIRST_TOOL)
     used_tools = sorted(used)
     already_processed = (first_line or b"").rstrip(b"\r\n") == b"; processed by MmuAcePatcher"
     output_size = total
@@ -1268,6 +1531,7 @@ def _kobra_scan_gcode_stream(handle, declared_size=None):
         "used_tools": used_tools,
         "already_processed": already_processed,
         "input_size": total,
+        "add_tool": add_tool,
         "output_size": output_size,
         "header": header,
         "trailer": trailer,
@@ -1275,15 +1539,16 @@ def _kobra_scan_gcode_stream(handle, declared_size=None):
     }
 
 
-def _kobra_scan_job_gcode(path, member=None, declared_size=None):
+def _kobra_scan_job_gcode(path, member=None, declared_size=None, calibration=False):
     with _kobra_open_job_gcode(path, member) as handle:
-        return _kobra_scan_gcode_stream(handle, declared_size)
+        return _kobra_scan_gcode_stream(handle, declared_size, calibration)
 
 
 def _kobra_stream_processed_gcode(handle, plan, emit):
     """Second pass: stream Rinkhals metadata and byte-preserving comment stripping."""
     if plan["header"]:
         emit(plan["header"])
+    add_tool = plan["add_tool"]
     last_byte = b""
     for line in handle:
         if not plan["already_processed"] and line.lstrip().startswith(b"; filament_colour_type"):
@@ -1292,6 +1557,9 @@ def _kobra_stream_processed_gcode(handle, plan, emit):
             if body:
                 line = b";" + (b" " * (len(body) - 1)) + ending
         emit(line)
+        if add_tool and line.startswith(KOBRA_PREAMBLE):
+            emit(KOBRA_FIRST_TOOL)
+            add_tool = False
         if line:
             last_byte = line[-1:]
     if plan["trailer"]:
@@ -1487,7 +1755,23 @@ def _kobra_prepare_ace_print_mapping(params, snapshot, used_tools):
         "selected_gate": selected_gate,
         "ttg_map": new_map,
         "tool_gates": {str(tool): gate for tool, gate, _row in planned},
+        "spools": [(project_index, row) for (_tool, project_index), (_same, _gate, row) in zip(tool_indices, planned)],
     }
+
+
+def _kobra_wrong_materials(params, plan, match):
+    """One line for every used ACE slot whose material differs from the project's; unknown materials are not judged."""
+    wanted = _kobra_json_array(getattr(params, "ams_mapping_info", ""))
+    lines = []
+    for project_index, row in plan["spools"]:
+        info = wanted[project_index] if project_index < len(wanted) and isinstance(wanted[project_index], dict) else {}
+        need = _kobra_base_material(info.get("filamentType"))
+        have = _kobra_base_material((match(row) or {}).get("type")) or _kobra_slot_product(row)[0]
+        # Nylons are labelled loosely (PA, PA6, PAHT), so they count as one material here.
+        if need and have and need != have and not (need.startswith("PA") and have.startswith("PA")):
+            lines.append(_t("Filament %d in the project is %s, but slot %d holds %s (%s).") % (
+                project_index + 1, need, row["gate"] + 1, have, row.get("filament_name") or row.get("type")))
+    return lines
 
 
 def _kobra_apply_ace_print_mapping(host, plan):
@@ -1537,6 +1821,10 @@ def _kobra_require_lan_mode(host):
         raise RuntimeError(_t("Rinkhals needs LAN Mode turned on in the printer to start a print."))
 
 
+def _kobra_set_light(host, on):
+    _kobra_http(host, "POST", "/machine/device_power/device", query={"device": KOBRA_LIGHT, "action": "on" if on else "off"})
+
+
 def _kobra_start_print(host, filename, leveling=False, timelapse=False):
     """Same start as /printer/print/start, plus Orca's switches. An unpatched Rinkhals ignores the leveling argument."""
     timelapse = bool(timelapse)
@@ -1556,6 +1844,10 @@ def _kobra_start_print(host, filename, leveling=False, timelapse=False):
                                   "bug after a stopped print). Turn the printer off and on, then send the print "
                                   "again.")) from exc
         raise
+    try:
+        _kobra_set_light(host, True)  # Orca opens the Device tab now; the camera needs light
+    except Exception as exc:
+        _kobra_log("The light was not turned on: %s" % exc)
     if timelapse:
         try:
             timelapse = not _kobra_timelapse(host)  # the printer's own software may have switched it off for this print
@@ -1621,7 +1913,8 @@ def _kobra_validate_queued_job(host, manifest):
 # Commands that move the printer: only while no print is running, one at a time.
 KOBRA_MOTION = frozenset(("home", "move", "extrude", "load", "unload", "calibrate"))
 KOBRA_URGENT = frozenset(("stop", "pause", "resume", "light"))  # never queued behind G-code that may block
-KOBRA_LOCAL = frozenset(("noop", "k_table", "k_change", "version"))  # answered here, without the printer
+KOBRA_MAX_K = 0.2  # the firmware refuses more
+KOBRA_LOCAL = frozenset(("noop", "k_table", "k_change", "k_save", "version"))  # these change nothing on the printer
 KOBRA_LONG = {"home": "homing", "load": "loading filament", "unload": "unloading filament", "calibrate": "calibrating"}
 
 
@@ -1654,8 +1947,11 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         self._shown = (None, 0.0)  # (status, time) last sent to Orca
         self._send_all_until = 0.0
         self._noted = None  # last printer message shown to the user
+        self._paused_at = None  # when a pause that nobody has explained yet began
+        self._pause_sent = -60.0  # when Orca's own pause button was last used
         self._last = None  # (host, time, snapshot) of the previous reading
         self._timelapse = (None, False)  # (print state it was read for, switch)
+        self._forget_errors()
         with KOBRA_LOCK:
             KOBRA_RUNTIME["agent"] = self
 
@@ -1781,7 +2077,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         if self._profiles and not any(profile["parent_id"] for profile in self._profiles):
             threading.Thread(target=_kobra_notify, name="kobra-s1-catalog-check", daemon=True, args=(
                 _t("The Anycubic preset library could not be read (an OrcaSlicer update may have changed it). "
-                   "Syncing will not pick HS presets."),)).start()
+                   "Syncing will not pick presets."),)).start()
         _kobra_load_mappings()
         self._start_worker()
         return KOBRA_OK
@@ -1790,6 +2086,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         self._stop.set()  # the old loop checks this before it publishes anything; never wait for it on the UI thread
         self._stop = threading.Event()
         self._introduce = True
+        self._forget_errors()
         self._wake.set()
         self._thread = threading.Thread(target=self._poll_loop, args=(self._stop,), name="kobra-s1-device", daemon=True)
         self._thread.start()
@@ -1809,6 +2106,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
 
     def on_unload(self):
         self.disconnect_printer()
+        KOBRA_TRAY.close()
         with KOBRA_LOCK:
             if KOBRA_RUNTIME.get("agent") is self:
                 KOBRA_RUNTIME["agent"] = None
@@ -1850,6 +2148,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
                     self._emit("local_connect", 0, self.dev_id, "0")
                     self._emit("printer_connected", self.dev_id)
                     first = False
+                self._check_errors(snapshot)
                 self._push_status(snapshot, routine=True)
                 self._pass_on_message(snapshot)
             except Exception as exc:
@@ -1878,6 +2177,41 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         self._thumbnail = (key, url if key[0] else "", failed)
         return self._thumbnail[1]
 
+    def _forget_errors(self):
+        self._errors = []  # the printer's errors, oldest first
+        self._errors_seen = None  # the printer's time of the newest one; None = the old ones were not read yet
+        self._errors_due = 0.0
+        self._errors_state = None
+        self._journal = ([], [])  # (errors, entries) on Orca's HMS page
+        self._told = -60.0  # when the user was last told that a command failed
+
+    def _check_errors(self, snapshot):
+        """Notify about new printer errors and keep the list for Orca's HMS page."""
+        now, first = time.monotonic(), self._errors_seen is None
+        if now >= self._errors_due or snapshot["state"] != self._errors_state:
+            self._errors_due, self._errors_state = now + KOBRA_ERROR_SECONDS, snapshot["state"]
+            try:
+                found = _kobra_read_errors(self.host, 1000 if first else 50)
+            except Exception as exc:
+                _kobra_log("The printer's console was not read: %s" % exc)
+                return
+            seen = self._errors_seen or 0.0
+            self._errors_seen = max([seen] + [error["time"] for error in found])
+            for error in found:
+                if error["time"] <= seen:
+                    continue
+                last = next((old for old in reversed(self._errors) if (old["code"], old["text"]) == (error["code"], error["text"])), None)
+                if last and error["time"] - last["last"] < 60:  # the firmware repeats itself
+                    last["last"] = error["time"]
+                    continue
+                self._errors.append({**error, "last": error["time"]})
+                if not first and now - self._told > 10:  # a refused command has its own message
+                    _kobra_notify(_t("Printer error at %s. %s") % (time.strftime("%H:%M", time.localtime(error["time"])), _kobra_error_text(error)))
+        recent = [error for error in self._errors if error["time"] > time.time() - KOBRA_JOURNAL_SECONDS][-KOBRA_JOURNAL_SIZE:]
+        if recent != self._journal[0]:
+            shown = _kobra_write_journal(self.dev_id, recent)
+            self._journal = ([dict(error) for error in recent], [_kobra_hms_item(error)[0] for error in reversed(recent)] if shown else [])
+
     def _timelapse_on(self, snapshot):
         """Read again only when a print starts or ends."""
         key = (self.host, snapshot.get("filename"), snapshot.get("state") in ("printing", "paused"))
@@ -1895,6 +2229,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         snapshot["timelapse"] = self._timelapse_on(snapshot)
         payload = _kobra_device_payload(snapshot, self._profiles, KOBRA_RUNTIME.get("mappings", {}), self._sync_round)
         payload["print"]["thumbnail_url"] = self._thumbnail_url(snapshot)
+        payload["print"]["hms"] = self._journal[1]
         now, (shown, sent) = time.monotonic(), self._shown
         if (routine and not self._introduce and payload["print"] == shown and now >= self._send_all_until
                 and now - sent < KOBRA_REPEAT_SECONDS):
@@ -1914,11 +2249,33 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         if old and host == self.host:
             for text in _kobra_news(old, snapshot, time.time() - seen):
                 _kobra_notify(text)
+            self._explain_pause(old, snapshot)
         note = (snapshot.get("state"), snapshot.get("message"))
         if note != self._noted:
             self._noted = note
             if note[1] and note[0] in ("paused", "error"):
                 _kobra_notify(_t("The printer %s: %s") % (_t("paused the print") if note[0] == "paused" else _t("reports an error"), note[1][:300]))
+
+    def _explain_pause(self, old, snapshot):
+        """Report a pause that came neither from Orca nor with a message or an error code."""
+        now = time.monotonic()
+        if snapshot["state"] != "paused":
+            self._paused_at = None
+        elif old["state"] == "printing" and now - self._pause_sent > 60:
+            self._paused_at = now
+        if self._paused_at is None or now - self._paused_at < KOBRA_PAUSE_SECONDS:
+            return  # an error code may still follow
+        self._paused_at = None
+        if snapshot.get("message") or any(error["last"] > time.time() - 60 for error in self._errors):
+            return  # already reported with its reason
+        text = _t("The print is paused at %d%%, layer %d of %d.") % (snapshot["progress"], snapshot["layer"], snapshot["total_layers"])
+        row = next((row for row in snapshot["slots"] if row["tray_id"] == snapshot["loaded_tray"]), None)
+        if row and row["status"] == 0:
+            text += " " + _t("Slot %d is empty, so the filament has probably run out.") % (row["gate"] + 1)
+        else:
+            text += " " + _t("The printer gave no error code. It was not paused from Orca, but on the printer's screen, "
+                             "in Mainsail or by the printer itself; look at the print before resuming.")
+        _kobra_notify(text)
 
     def _message(self, payload):
         self._emit("local_message", self.dev_id or self.host, json.dumps(payload))
@@ -2029,9 +2386,9 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
                     plan = _kobra_native_sync_plan(snapshot, self._profiles, KOBRA_RUNTIME.get("mappings", {}), trays)
                     try:
                         done = _kobra_set_project_filaments(plan, current) if plan else []
-                        _kobra_log("HS presets set after Orca's sync: %s" % ", ".join(done))
+                        _kobra_log("Presets set after Orca's sync: %s" % ", ".join(done))
                     except Exception as exc:
-                        _kobra_notify(_t("The HS presets were not set after the sync: %s") % exc)
+                        _kobra_notify(_t("The presets were not set after the sync: %s") % exc)
                     if open_slots and any(index != tray_id for index, tray_id in trays.items()):
                         open_slots = {}  # project slots no longer follow the ACE slots, so a choice there proves nothing
                         _kobra_notify(_t("The project's filaments are in a different order than the ACE slots. "
@@ -2127,6 +2484,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
             except Exception as exc:
                 if isinstance(exc, (OSError, http.client.HTTPException)):
                     exc = _t("no answer from the printer (%s)") % exc
+                self._told = time.monotonic()
                 _kobra_notify(_t("The command was not carried out: %s") % exc)
             finally:
                 if kind in KOBRA_LONG:
@@ -2188,13 +2546,14 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
                 raise RuntimeError(_t("Movement, calibration and the ACE only work while nothing is printing (state: "
                                       "%s).") % (state or _t("unknown")))
         if kind == "light":
-            _kobra_http(self.host, "POST", "/machine/device_power/device", query={
-                "device": KOBRA_LIGHT, "action": "on" if command["on"] else "off"})
+            _kobra_set_light(self.host, command["on"])
         elif kind == "timelapse":
             self._timelapse = (self._timelapse[0], _kobra_timelapse(self.host, command["on"]))
         elif kind == "stop":
             self._stop_print()
         elif kind in ("pause", "resume"):
+            if kind == "pause":
+                self._pause_sent = time.monotonic()
             _kobra_http(self.host, "POST", "/printer/print/" + kind, timeout=30)
         elif kind == "home":
             self._gcode("G28 Z" if command["axes"] == "z" else "G28", 120)
@@ -2232,6 +2591,8 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         elif kind == "k_table":
             records = _kobra_k_table(self._snapshot or {}, self._profiles, KOBRA_RUNTIME.get("mappings", {}))[1]
             self._message({"print": {"command": "extrusion_cali_get", "sequence_id": "0", "nozzle_diameter": "0.4", "filaments": records}})
+        elif kind == "k_save":
+            self._save_k(command)
         elif kind == "k_change":
             # The slot editor sends its K choice on every confirmation; -1 is "Default", i.e. nothing was chosen.
             current = _kobra_k_table(self._snapshot or {}, self._profiles, KOBRA_RUNTIME.get("mappings", {}))[0]
@@ -2249,12 +2610,50 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
                 raise RuntimeError(_t("There is no spool in this ACE slot."))
             profile = _kobra_profile_for_filament_id(command["filament_id"], self._profiles)
             if command["filament_id"] and profile is None:
-                raise RuntimeError(_t("The chosen filament has no unambiguous HS preset. Choose an HS preset in the "
+                raise RuntimeError(_t("The chosen filament has no unambiguous preset. Choose a preset in the "
                                       "project's filament list after syncing."))
             self._remember(row, profile["name"] if profile else "")
         elif kind == "version":
             self._message({"info": {"command": "get_version", "result": "success",
-                                    "module": [{"name": "ota", "sw_ver": "Rinkhals", "product_name": "Anycubic Kobra S1"}]}})
+                                    "module": _kobra_versions(self.host)}})
+
+    def _save_k(self, command):
+        """Put a calibration result into the HS preset it was measured for; the user saves the preset."""
+        try:
+            value = round(float(command["k"]), 4)
+        except ValueError:
+            value = 0
+        if not 0 < value <= KOBRA_MAX_K:
+            return _kobra_notify(_t("The calibration result was not saved: K must be between 0 and %s.") % KOBRA_MAX_K)
+        profiles, text = self._profiles, "%g" % value
+        profile = None
+        if command["tray"] >= 0:
+            match = _kobra_matcher(profiles, KOBRA_RUNTIME.get("mappings", {}))
+            row = next((s for s in (self._snapshot or {}).get("slots", []) if s.get("tray_id") == command["tray"]), None)
+            profile = match(row) if row and row.get("present") else None
+        elif 0 < command["index"] <= len(profiles):
+            profile = profiles[command["index"] - 1]
+        if profile is None or profile["parent_id"] != command["filament_id"]:
+            # Another filament was chosen in the wizard than the one this spool is linked to.
+            profile = _kobra_profile_for_filament_id(command["filament_id"], profiles)
+        if profile is None:
+            return _kobra_notify(_t("Calibration result: K = %s. It is not clear which HS preset it belongs to; enter it "
+                                    "yourself in the filament's settings: Pressure Advance.") % text)
+        if profile.get("factory"):
+            return _kobra_notify(_t("K = %s was measured for the factory preset %s, which is not changed. Save your own copy "
+                                    "with a name ending in “%s” and enter K there: Pressure Advance.") % (text, profile["name"], KOBRA_HS_SUFFIX))
+        try:
+            current = _kobra_call_on_ui(lambda: list(orca.host.preset_bundle().current_filament_preset_names()))
+            if profile["name"] not in current:
+                raise RuntimeError(_t("this preset is not in the project's filament list"))
+            edit = orca.host.preset.filament.begin_update(current.index(profile["name"]) + 1, profile["name"])
+            edit.set("enable_pressure_advance", "1")
+            edit.set("pressure_advance", text)
+            edit.commit()
+        except Exception as exc:
+            return _kobra_notify(_t("K = %s was not entered in the preset %s (%s). Enter it yourself in the filament's "
+                                    "settings: Pressure Advance.") % (text, profile["name"], exc))
+        _kobra_notify(_t("K = %s is entered in the preset %s. Save the preset to keep it.") % (text, profile["name"]))
 
     def _stop_print(self):
         """Rinkhals starts prints over MQTT and only its CANCEL_PRINT handler stops them the same way;
@@ -2385,7 +2784,7 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         else:
             raise RuntimeError(_t("Only .gcode files and sliced .3mf projects are supported. BGCODE files are not."))
         filename = _kobra_output_filename(params, path)
-        plan = _kobra_scan_job_gcode(path, member, declared_size)
+        plan = _kobra_scan_job_gcode(path, member, declared_size, filename.endswith("_calib_mode.gcode"))
         source_factory = lambda: _kobra_open_job_gcode(path, member)
         return filename, plan, source_factory
 
@@ -2407,6 +2806,20 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
         _kobra_log("Job rejected: %s" % error)
         _kobra_update(update_fn, 7, code, error)
         return code
+
+    def _materials_accepted(self, params, plan):
+        """Ask before printing with a different material than the project was sliced for. Job thread only."""
+        wrong = _kobra_wrong_materials(params, plan, self._matcher())
+        if not wrong:
+            return True
+        text = "\n".join(wrong)
+        try:
+            answer = orca.host.ui.message(text + "\n\n" + _t("The temperatures may be wrong for it. Print anyway?"), "Kobra S1", "yes_no", "warning")
+        except Exception as exc:
+            _kobra_log("The question about the material was not shown: %s" % exc)
+            raise RuntimeError(text) from exc  # never print a wrong material unasked
+        _kobra_log("Different material, answer %s: %s" % (answer, text))
+        return answer == "yes"
 
     def start_send_gcode_to_sdcard(self, params, update_fn, cancel_fn, wait_fn):
         if update_fn is None and str(getattr(params, "project_name", "")) == "verify_job":
@@ -2432,6 +2845,8 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
             _kobra_forget_queued_job(filename)
             ace_snapshot = _kobra_snapshot(host)
             ace_plan = _kobra_prepare_ace_print_mapping(params, ace_snapshot, used_tools=gcode_plan["used_tools"])
+            if not self._materials_accepted(params, ace_plan):
+                return -18
             if cancel_fn and cancel_fn():
                 return -18
             _kobra_update(update_fn, 1, 0, _t("Uploading G-code to the Kobra S1…"))
@@ -2469,6 +2884,8 @@ class KobraS1Agent(orca.printer_agent.PrinterAgentBase):
             _kobra_forget_queued_job(filename)
             ace_snapshot = _kobra_snapshot(host)
             ace_plan = _kobra_prepare_ace_print_mapping(params, ace_snapshot, used_tools=gcode_plan["used_tools"])
+            if not self._materials_accepted(params, ace_plan):
+                return -18
             if cancel_fn and cancel_fn():
                 return -18
             stage = "upload"
@@ -2616,6 +3033,112 @@ class KobraS1Plugin(orca.base):
 
 # Polish texts for _t(); the English ones are in the code.
 KOBRA_POLISH = {
+    "K = %s was measured for the factory preset %s, which is not changed. Save your own copy with a name ending in “%s” and "
+    "enter K there: Pressure Advance.":
+        "K = %s zmierzono dla fabrycznego profilu %s, którego wtyczka nie zmienia. Zapisz własną kopię z nazwą kończącą się na "
+        "„%s” i wpisz w niej K: Pressure Advance.",
+    "Filament %d in the project is %s, but slot %d holds %s (%s).":
+        "Filament %d w projekcie to %s, a w slocie %d jest %s (%s).",
+    "The temperatures may be wrong for it. Print anyway?":
+        "Temperatury mogą być dla niego nieodpowiednie. Drukować mimo to?",
+    "The print is paused at %d%%, layer %d of %d.":
+        "Druk jest wstrzymany na %d%%, warstwa %d z %d.",
+    "Slot %d is empty, so the filament has probably run out.":
+        "Slot %d jest pusty, więc prawdopodobnie skończył się filament.",
+    "The printer gave no error code. It was not paused from Orca, but on the printer's screen, in Mainsail or by the printer "
+    "itself; look at the print before resuming.":
+        "Drukarka nie podała kodu błędu. Pauza nie pochodzi z Orki, tylko z ekranu drukarki, z Mainsail albo od samej "
+        "drukarki; przed wznowieniem obejrzyj wydruk.",
+    "The printer is still busy with another task. Try again in a moment.":
+        "Drukarka wykonuje jeszcze inne zadanie. Spróbuj ponownie za chwilę.",
+    "The printer is shutting down.":
+        "Drukarka się wyłącza.",
+    "The nozzle's pressure sensor failed while homing Z. Clean the nozzle and the bed.":
+        "Czujnik nacisku dyszy zawiódł przy bazowaniu osi Z. Wyczyść dyszę i stół.",
+    "Homing failed. Check that nothing blocks the toolhead or the bed.":
+        "Bazowanie nie powiodło się. Sprawdź, czy nic nie blokuje głowicy ani stołu.",
+    "Extrusion error.":
+        "Błąd wytłaczania.",
+    "Bed levelling failed. Clean the nozzle and the plate, then try again.":
+        "Poziomowanie stołu nie powiodło się. Wyczyść dyszę i płytę, potem spróbuj ponownie.",
+    "The levelling sensor triggered too early.":
+        "Czujnik poziomowania zadziałał za wcześnie.",
+    "The levelling sensor is not calibrated.":
+        "Czujnik poziomowania nie jest skalibrowany.",
+    "The levelling sensor did not trigger.":
+        "Czujnik poziomowania nie zadziałał.",
+    "The levelling sensor may be damaged.":
+        "Czujnik poziomowania może być uszkodzony.",
+    "Nozzle temperature sensor error. Turn the printer off and check the sensor's cable.":
+        "Błąd czujnika temperatury dyszy. Wyłącz drukarkę i sprawdź przewód czujnika.",
+    "Bed temperature sensor error. Turn the printer off and check the sensor's cable.":
+        "Błąd czujnika temperatury stołu. Wyłącz drukarkę i sprawdź przewód czujnika.",
+    "The print record does not exist.":
+        "Zapis wydruku nie istnieje.",
+    "The G-code file does not exist on the printer.":
+        "Pliku G-code nie ma na drukarce.",
+    "The nozzle does not heat up correctly. Check the hotend and its cables.":
+        "Dysza nie nagrzewa się prawidłowo. Sprawdź hotend i jego przewody.",
+    "The bed does not heat up correctly.":
+        "Stół nie nagrzewa się prawidłowo.",
+    "Home the axes first.":
+        "Najpierw wykonaj bazowanie osi.",
+    "The move would leave the print area.":
+        "Ruch wyszedłby poza obszar druku.",
+    "Home the X and Y axes first.":
+        "Najpierw wykonaj bazowanie osi X i Y.",
+    "Invalid ACE slot number.":
+        "Nieprawidłowy numer slotu ACE.",
+    "Invalid ACE number.":
+        "Nieprawidłowy numer ACE.",
+    "The ACE was not found. Check its cable.":
+        "Nie znaleziono ACE. Sprawdź jego przewód.",
+    "The printer detects unknown filament in the toolhead. Unload it; if there is none, check the toolhead's filament sensor.":
+        "Drukarka wykrywa w głowicy nieznany filament. Wyładuj go; jeśli go tam nie ma, sprawdź czujnik filamentu w głowicy.",
+    "Invalid drying temperature.":
+        "Nieprawidłowa temperatura suszenia.",
+    "Invalid drying time.":
+        "Nieprawidłowy czas suszenia.",
+    "Invalid ACE fan speed.":
+        "Nieprawidłowa prędkość wentylatora ACE.",
+    "Invalid filament type for the ACE.":
+        "Nieprawidłowy rodzaj filamentu dla ACE.",
+    "The ACE did not answer in time.":
+        "ACE nie odpowiedział na czas.",
+    "This spool's data cannot be edited.":
+        "Danych tej szpuli nie można zmienić.",
+    "Feeding the filament took too long. Check the spool and the tube from the ACE to the toolhead.":
+        "Podawanie filamentu trwało za długo. Sprawdź szpulę i rurkę z ACE do głowicy.",
+    "Retracting the filament took too long. Check the spool and the tube from the ACE to the toolhead.":
+        "Wycofywanie filamentu trwało za długo. Sprawdź szpulę i rurkę z ACE do głowicy.",
+    "The ACE was not ready in time.":
+        "ACE nie był gotowy na czas.",
+    "The ACE did not finish its task in time.":
+        "ACE nie skończył zadania na czas.",
+    "No communication with the ACE. Check its cable.":
+        "Brak komunikacji z ACE. Sprawdź jego przewód.",
+    "Heat the nozzle first.":
+        "Najpierw nagrzej dyszę.",
+    "There is no filament in the toolhead.":
+        "W głowicy nie ma filamentu.",
+    "The ACE slot is empty.":
+        "Slot ACE jest pusty.",
+    "The filament is stuck. Check the nozzle, the extruder and the spool.":
+        "Filament utknął. Sprawdź dyszę, ekstruder i szpulę.",
+    "The filament is tangled. Check the spool and the tube from the ACE to the toolhead.":
+        "Filament się zaplątał. Sprawdź szpulę i rurkę z ACE do głowicy.",
+    "The filament has run out.":
+        "Filament się skończył.",
+    "The ACE's feeder gear is stuck.":
+        "Zębatka podająca w ACE się zablokowała.",
+    "The ACE is disconnected. Check its cable.":
+        "ACE jest odłączony. Sprawdź jego przewód.",
+    "The ACE does not hold enough filaments for this print.":
+        "W ACE brakuje filamentów potrzebnych do tego wydruku.",
+    "Motor wiring error. Turn the printer off and check the motor cables.":
+        "Błąd podłączenia silnika. Wyłącz drukarkę i sprawdź przewody silników.",
+    "Printer error at %s. %s":
+        "Błąd drukarki o %s. %s",
     "start a print":
         "uruchomić wydruku",
     "homing":
@@ -2648,8 +3171,8 @@ KOBRA_POLISH = {
         "dopasowano materiał i odmianę",
     "several presets match equally well — choose one yourself":
         "kilka profili pasuje jednakowo — wybierz ręcznie",
-    "no HS preset for: %s — choose one yourself":
-        "brak profilu HS dla: %s — wybierz ręcznie",
+    "no matching preset for: %s — choose one yourself":
+        "brak pasującego profilu dla: %s — wybierz ręcznie",
     "Print finished: %s. Print time: %s":
         "Druk zakończony: %s. Czas druku: %s",
     " Look for the timelapse on the printer's screen; you can export it to a USB stick from there.":
@@ -2884,15 +3407,15 @@ KOBRA_POLISH = {
     "The command was not carried out: %s":
         "Polecenie nie zostało wykonane: %s",
     "The Anycubic preset library could not be read (an OrcaSlicer update may have changed it). Syncing will not pick "
-    "HS presets.":
+    "presets.":
         "Nie odczytano biblioteki profili Anycubic (mogła się zmienić po aktualizacji OrcaSlicera). Synchronizacja "
-        "nie dobierze profili HS.",
+        "nie dobierze profili.",
     "paused the print":
         "wstrzymała druk",
     "reports an error":
         "zgłasza błąd",
-    "The HS presets were not set after the sync: %s":
-        "Nie ustawiono profili HS po synchronizacji: %s",
+    "The presets were not set after the sync: %s":
+        "Nie ustawiono profili po synchronizacji: %s",
     "ACE unit %s was not found.":
         "Nie znaleziono jednostki ACE %s.",
     "The printer did not confirm that the filament was unloaded. %s":
@@ -2901,10 +3424,22 @@ KOBRA_POLISH = {
         "ACE zawsze samo odczytuje tagi RFID; tego ustawienia nie da się zmienić z Orki.",
     "The K value comes from the filament preset. Change it in the preset's settings: Pressure Advance.":
         "Wartość K pochodzi z profilu filamentu. Zmień ją w ustawieniach profilu: Pressure Advance.",
+    "The calibration result was not saved: K must be between 0 and %s.":
+        "Wynik kalibracji nie został zapisany: K musi być między 0 a %s.",
+    "Calibration result: K = %s. It is not clear which HS preset it belongs to; enter it yourself in the filament's "
+    "settings: Pressure Advance.":
+        "Wynik kalibracji: K = %s. Nie wiadomo, do którego profilu HS należy; wpisz go samodzielnie w ustawieniach "
+        "filamentu: Pressure Advance.",
+    "this preset is not in the project's filament list":
+        "tego profilu nie ma na liście filamentów projektu",
+    "K = %s was not entered in the preset %s (%s). Enter it yourself in the filament's settings: Pressure Advance.":
+        "Nie wpisano K = %s do profilu %s (%s). Wpisz je samodzielnie w ustawieniach filamentu: Pressure Advance.",
+    "K = %s is entered in the preset %s. Save the preset to keep it.":
+        "K = %s wpisano do profilu %s. Zapisz profil, aby je zachować.",
     "There is no spool in this ACE slot.":
         "W tym slocie ACE nie ma szpuli.",
-    "The chosen filament has no unambiguous HS preset. Choose an HS preset in the project's filament list after "
+    "The chosen filament has no unambiguous preset. Choose a preset in the project's filament list after "
     "syncing.":
-        "Wybrany filament nie ma jednoznacznego profilu HS. Wybierz profil HS na liście filamentów w projekcie po "
+        "Wybrany filament nie ma jednoznacznego profilu. Wybierz profil na liście filamentów w projekcie po "
         "synchronizacji.",
 }
